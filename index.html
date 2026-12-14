@@ -1,0 +1,2325 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BlueScan | Denizleri Koruyan Yapay Zekâ</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:Arial,sans-serif;background:#f1f8fa;color:#183b4b}
+button{font-family:inherit}
+header{
+    background:#063b59;color:white;padding:17px 7%;
+    display:flex;align-items:center;justify-content:space-between;
+    flex-wrap:wrap;gap:15px;position:sticky;top:0;z-index:10;
+    box-shadow:0 3px 15px #001e3022
+}
+.logo{font-size:29px;font-weight:900;letter-spacing:1px}
+.logo span{color:#53e1d2}
+nav{display:flex;gap:22px;flex-wrap:wrap}
+nav a{color:white;text-decoration:none;font-size:14px;font-weight:bold}
+nav a:hover{color:#53e1d2}
+.hero{
+    min-height:440px;padding:85px 20px;
+    background:linear-gradient(120deg,#052f4bdf,#087e9bdd),
+    url("https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1600&q=85");
+    background-size:cover;background-position:center;
+    color:white;text-align:center;display:flex;
+    justify-content:center;align-items:center
+}
+.hero-content{max-width:850px}
+.hero-label{
+    display:inline-block;background:#ffffff20;border:1px solid #ffffff55;
+    border-radius:30px;padding:9px 18px;margin-bottom:20px;
+    font-size:13px;letter-spacing:1px
+}
+.hero h1{font-size:48px;margin-bottom:18px;line-height:1.15}
+.hero h1 span{color:#62eee0}
+.hero p{font-size:17px;line-height:1.8;max-width:750px;margin:auto}
+.hero-buttons{margin-top:28px}
+.hero-buttons a{
+    display:inline-block;background:#50dfd1;color:#063b59;
+    text-decoration:none;padding:14px 25px;border-radius:9px;
+    font-weight:bold
+}
+.container{max-width:1100px;margin:55px auto;padding:0 18px}
+.section-heading{text-align:center;margin-bottom:30px}
+.section-heading h2{font-size:30px;color:#07516d;margin-bottom:10px}
+.section-heading p{color:#66808b;line-height:1.7}
+.card{
+    background:white;border-radius:18px;padding:28px;
+    box-shadow:0 5px 24px #003b5510;margin-bottom:25px
+}
+.status{
+    padding:13px;border-radius:10px;text-align:center;
+    background:#e7f4f8;color:#07516d;font-weight:bold;margin-bottom:20px
+}
+.status.ready{background:#ddf8e9;color:#147342}
+.status.error{background:#ffe4e4;color:#a42a2a}
+.button-area{display:flex;gap:11px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+.btn{
+    padding:13px 20px;border:0;border-radius:10px;
+    font-size:14px;font-weight:bold;cursor:pointer;
+    transition:.2s
+}
+.btn:hover{filter:brightness(1.06);transform:translateY(-2px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.primary{background:#087e9b;color:white}
+.secondary{background:#e5f4f7;color:#07516d;border:1px solid #c8e5eb}
+.green{background:#0a9e78;color:white}
+.red{background:#dc5a5a;color:white}
+.dark{background:#07516d;color:white}
+.preview{
+    background:#f1f8fa;border:2px dashed #b8dce5;
+    border-radius:15px;min-height:260px;padding:18px;
+    display:flex;align-items:center;justify-content:center;
+    flex-direction:column;gap:12px;overflow:hidden
+}
+.preview img{max-width:100%;max-height:420px;border-radius:12px}
+#cameraVideo{
+    display:none;width:100%;max-height:450px;
+    background:#071e2b;border-radius:12px;object-fit:contain;
+    transform:none;
+}
+#cameraCanvas{display:none}
+.empty-icon{font-size:55px}
+.empty-text{text-align:center;color:#67818c;line-height:1.6}
+.camera-panel{display:none;margin-top:18px;text-align:center}
+.camera-choice{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.camera-choice .btn{min-width:145px}
+.camera-choice .selected{background:#07516d;color:white}
+.camera-caption{font-size:13px;color:#66808b;margin-top:8px}
+.results{display:none;margin-top:30px}
+.result-title{text-align:center;color:#07516d;font-size:26px;margin-bottom:20px}
+.main-result{
+    text-align:center;padding:25px;background:linear-gradient(120deg,#e4f8f6,#e8f4fb);
+    border-radius:15px;margin-bottom:25px
+}
+.main-result .emoji{font-size:48px}
+.main-result h3{font-size:29px;color:#087e75;margin:10px}
+.main-result p{color:#55717e}
+.prediction{margin:15px 0}
+.prediction-top{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:7px}
+.progress{height:13px;background:#e5eef1;border-radius:20px;overflow:hidden}
+.progress-fill{
+    height:100%;width:0%;border-radius:20px;
+    background:linear-gradient(90deg,#079eaa,#3bd0a0);
+    transition:width .6s
+}
+.risk-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:16px;margin-top:22px
+}
+.risk-card{
+    padding:22px;border-radius:14px;background:#f2f8fa;
+    border-left:5px solid #0a9eaa
+}
+.risk-card h3{color:#07516d;margin-bottom:12px;font-size:18px}
+.risk-level{font-size:23px;font-weight:900;margin-bottom:10px}
+.risk-level.high{color:#d94b42}
+.risk-level.medium{color:#c18422}
+.risk-level.unknown{color:#687e89}
+.risk-card p{font-size:14px;line-height:1.7;color:#536f7c}
+.result-note{
+    margin-top:18px;padding:20px;background:#eaf5f8;border:1px solid #c9e3eb;
+    border-radius:12px;color:#315d6d;font-size:14px;line-height:1.8
+}
+.about-intro{max-width:900px;margin:0 auto 24px;padding:25px 28px;background:#e6f4f7;border:1px solid #cfe7ed;border-radius:16px;color:#315d6d;font-size:16px;line-height:1.9;text-align:center}
+.about-intro strong{color:#07516d}
+.howto-note{margin-top:20px;padding:18px 22px;border-radius:14px;background:#eaf5f8;border:1px solid #c9e3eb;color:#315d6d;line-height:1.8;font-size:14px}
+.about-grid,.steps-grid{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px
+}
+.waste-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:17px}
+@media(max-width:850px){.about-grid,.steps-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.about-grid,.steps-grid{grid-template-columns:1fr}}
+.about-item,.waste-item,.step-item{
+    background:white;padding:23px;border-radius:15px;
+    box-shadow:0 4px 18px #003b550b;text-align:center
+}
+.about-item .emoji,.waste-item .emoji,.step-item .emoji{font-size:38px;margin-bottom:13px}
+.about-item h3,.waste-item h3,.step-item h3{color:#087e9b;margin-bottom:9px}
+.about-item p,.waste-item p,.step-item p{font-size:14px;color:#607b87;line-height:1.7}
+.info-banner{
+    padding:35px;border-radius:18px;
+    background:linear-gradient(120deg,#06415f,#078a9c);
+    color:white;text-align:center;margin-top:30px
+}
+.info-banner h2{font-size:27px;margin-bottom:12px}
+.info-banner p{line-height:1.8;max-width:750px;margin:auto;color:#e1f6f6}
+footer{
+    background:#052f49;color:white;text-align:center;
+    padding:35px 15px;line-height:1.9;margin-top:65px
+}
+footer .logo{margin-bottom:10px}
+.small-note{font-size:12px;color:#a9cbd6;margin-top:12px}
+
+.risk-score-wrap{margin-top:18px;padding:22px;border-radius:15px;background:#eaf7f7;border:1px solid #c9e8e7}
+.risk-score-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.risk-score-number{font-size:30px;font-weight:900;color:#07516d}
+.risk-score-track{height:15px;background:#d8e8eb;border-radius:20px;overflow:hidden}
+.risk-score-fill{height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#0b9eaa,#35c5a4);transition:width .6s}
+.risk-score-caption{font-size:13px;line-height:1.7;color:#536f7c;margin-top:10px}
+.source-list{display:grid;gap:14px}
+.source-item{background:#fff;padding:18px 20px;border-radius:13px;box-shadow:0 4px 18px #003b550b;line-height:1.7}
+.source-item h3{color:#07516d;font-size:17px;margin-bottom:6px}
+.source-item p{font-size:14px;color:#607b87;margin-bottom:8px}
+.source-item a{color:#087e9b;font-weight:bold;overflow-wrap:anywhere}
+.method-note{background:#eaf5f8;border:1px solid #c9e3eb;border-radius:14px;padding:20px;color:#315d6d;font-size:14px;line-height:1.8;margin-top:18px}
+
+.story-intro{max-width:850px;margin:0 auto 28px;text-align:center;color:#587783;line-height:1.85}
+.pollution-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.photo-card{background:#fff;border-radius:17px;overflow:hidden;box-shadow:0 5px 22px #003b5510}
+.photo-card img{display:block;width:100%;height:210px;object-fit:cover}
+.photo-card div{padding:18px}
+.photo-card h3{color:#07516d;margin-bottom:8px;font-size:18px}
+.photo-card p{font-size:14px;line-height:1.75;color:#607b87}
+.photo-credit{font-size:11px!important;margin-top:9px;color:#7d929a!important}
+.risk-start-panel{margin-top:22px;padding:24px;border-radius:16px;background:linear-gradient(120deg,#e6f5f7,#edf7f8);border:1px solid #c5e3e8}
+.risk-start-panel h3{font-size:21px;color:#07516d;margin-bottom:10px}
+.risk-start-panel>p{color:#4e6d79;line-height:1.8;font-size:14px}
+.risk-timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:17px}
+.risk-step{background:#fff;border-radius:12px;padding:15px;border:1px solid #dcecef}
+.risk-step strong{display:block;color:#087e9b;margin-bottom:6px}
+.risk-step span{font-size:13px;line-height:1.65;color:#5c7681}
+.waste-item{text-align:left;overflow:hidden;padding:0}
+.waste-item .emoji{font-size:32px;margin:18px 20px 8px}
+.waste-item h3,.waste-item p{margin-left:20px;margin-right:20px}
+.waste-item p{margin-bottom:22px}
+.source-item{border:1px solid #e0edf0}
+.source-item a{display:inline-block;margin-top:3px}
+@media(max-width:650px){.photo-card img{height:190px}.risk-start-panel{padding:18px}}
+
+.mixed-results{display:grid;gap:13px;margin-top:14px}
+.mixed-item{background:#fff;border:1px solid #dcecef;border-radius:12px;padding:16px}
+.mixed-item h4{color:#07516d;margin-bottom:7px;font-size:16px}
+.mixed-item p{color:#536f7c;font-size:13px;line-height:1.75}
+.mixed-item .probability-tag{display:inline-block;margin-left:7px;padding:4px 8px;border-radius:20px;background:#e5f4f7;color:#07516d;font-size:12px;font-weight:bold}
+.mixed-intro{font-size:14px;line-height:1.8;color:#536f7c;margin:0 0 12px}
+
+@media(max-width:650px){
+    header{justify-content:center;text-align:center}
+    nav{justify-content:center;gap:13px}
+    .hero{padding:65px 18px;min-height:390px}
+    .hero h1{font-size:35px}
+    .hero p{font-size:15px}
+    .card{padding:18px}
+    .btn{width:100%}
+    .camera-choice .btn{width:48%;min-width:0}
+}
+
+/* ===== Ortalı menü ve doğru kaydırma ===== */
+:root{--hh:96px}
+header{flex-direction:column;justify-content:center;align-items:center;gap:9px;padding:13px 5% 11px;text-align:center}
+nav{justify-content:center;gap:8px 22px}
+section[id]{scroll-margin-top:calc(var(--hh) + 14px)}
+/* ===== Görseller ===== */
+.banner-photo{display:block;width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin:0 0 26px}
+.banner-credit{font-size:11px;color:#7d929a;margin:0 0 24px;text-align:right}
+.info-banner.with-photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px;align-items:center;text-align:left}
+.info-banner.with-photo img{width:100%;height:100%;min-height:210px;object-fit:cover;border-radius:14px}
+.info-banner.with-photo p{margin:0}
+@media(max-width:700px){.info-banner.with-photo{grid-template-columns:1fr;text-align:center}}
+/* ===== Kullanıcı ve istatistik paneli ===== */
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.stat-box{background:#f2f8fa;border-radius:12px;padding:14px;text-align:center}
+.stat-box b{display:block;font-size:24px;color:#07516d}
+.stat-box span{font-size:12px;color:#607b87}
+.hist-item{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #dcecef;border-radius:12px;margin-top:10px}
+.hist-item img{width:56px;height:56px;object-fit:cover;border-radius:9px}
+.hist-item small{color:#607b87}
+.privacy-note{font-size:13px;line-height:1.7;color:#536f7c}
+/* ===== Açık / koyu mod düğmesi ===== */
+.mode-btn{position:fixed;right:16px;bottom:16px;z-index:30;width:40px;height:40px;border-radius:50%;border:1px solid #c8e5eb;background:#ffffffd9;color:#07516d;font-size:17px;cursor:pointer;box-shadow:0 3px 12px #00000022;opacity:.7;transition:.2s}
+.mode-btn:hover{opacity:1}
+body.dark{background:#0d1b24;color:#d8e8ee}
+body.dark header{background:#04202f}
+body.dark :is(.card,.about-item,.waste-item,.step-item,.source-item,.photo-card,.mixed-item,.risk-step){background:#142a37;border-color:#25404f;color:#d8e8ee}
+body.dark :is(.preview,.risk-card,.stat-box,.about-intro,.howto-note,.method-note,.result-note,.risk-score-wrap,.status,.risk-start-panel,.main-result,.hist-item){background:#193442;border-color:#2b4a5a;color:#cfe3ea}
+body.dark :is(.section-heading h2,.result-title,.risk-card h3,.mixed-item h4,.photo-card h3,.source-item h3,.stat-box b,.risk-score-number,.about-intro strong){color:#7fd8e6}
+body.dark :is(.about-item h3,.waste-item h3,.step-item h3,.risk-step strong,.main-result h3){color:#53e1d2}
+body.dark :is(.section-heading p,.about-item p,.waste-item p,.step-item p,.photo-card p,.source-item p,.risk-card p,.mixed-item p,.story-intro,.empty-text,.risk-step span,.privacy-note,.stat-box span,.risk-score-caption,.risk-start-panel>p,.main-result p,.mixed-intro,.hist-item small){color:#a9c2cc}
+body.dark :is(.card h3,.risk-score-top h3,.camera-panel p){color:#7fd8e6!important}
+body.dark :is(.progress,.risk-score-track){background:#27424f}
+body.dark .secondary{background:#1f3b49;color:#cfe3ea;border-color:#2f5062}
+body.dark .source-item a{color:#53e1d2}
+body.dark .mode-btn{background:#142a37d9;color:#f3d36b;border-color:#2f5062}
+.subsection{margin:42px 0 8px;scroll-margin-top:calc(var(--hh) + 14px)}
+.subsection h3{font-size:26px;color:#07516d;margin:0 0 12px;padding-bottom:10px;border-bottom:3px solid #53e1d2;display:inline-block}
+.subsection p{font-size:15px;line-height:1.9;color:#536f7c;margin:0 0 8px}
+.subsection.with-photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:center}
+.subsection.with-photo{align-items:center}
+.subsection.with-photo img{width:100%;max-height:400px;object-fit:cover;border-radius:16px;align-self:center}
+.subsection.with-photo p{font-size:16px}
+@media(max-width:700px){.subsection.with-photo{grid-template-columns:1fr}}
+body.dark .subsection h3{color:#7fd8e6}
+body.dark .subsection p{color:#a9c2cc}
+
+/* ===== Yeni özellikler ===== */
+.scroll-progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:60;background:linear-gradient(90deg,#53e1d2,#087e9b);transition:width .1s}
+.totop{bottom:64px;opacity:0;pointer-events:none}
+.totop.show{opacity:.7;pointer-events:auto}
+.totop.show:hover{opacity:1}
+.reveal{opacity:0}
+.reveal.in{opacity:1;animation:rise .65s ease backwards}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1}.reveal.in{animation:none}}
+.bin-panel{margin-top:22px;padding:20px 22px;border-radius:16px;background:#f2faf8;border:1px solid #cfe9e4}
+.bin-panel[hidden]{display:none}
+.bin-panel h3{margin:0 0 12px;color:#07516d}
+.bin-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.bin-chip{padding:7px 16px;border-radius:999px;color:#fff;font-weight:700;font-size:14px;white-space:nowrap}
+.bin-row p{margin:0;flex:1;min-width:220px;line-height:1.7}
+.bin-panel ul{margin:12px 0 0;padding-left:20px;line-height:1.8}
+.bin-note{font-size:12px;color:#6b8791;margin:10px 0 0}
+.quiz-card{max-width:760px;margin:0 auto;background:#fff;border:1px solid #d6e9ee;border-radius:20px;padding:28px;box-shadow:0 8px 28px #07516d14}
+.quiz-count{color:#607b87;font-weight:700}
+.quiz-progress{height:8px;background:#e5eef1;border-radius:99px;margin:10px 0 18px;overflow:hidden}
+.quiz-progress span{display:block;height:100%;background:linear-gradient(90deg,#53e1d2,#087e9b);border-radius:99px;transition:width .4s}
+.quiz-q{margin:0 0 16px;color:#07516d;font-size:21px;line-height:1.5}
+.quiz-option{display:block;width:100%;text-align:left;margin:0 0 10px;padding:13px 16px;border-radius:12px;border:2px solid #d6e9ee;background:#f7fbfc;font:inherit;font-size:15px;color:#2c4a58;cursor:pointer;transition:.2s}
+.quiz-option:hover{border-color:#53e1d2;transform:translateX(3px)}
+.quiz-option.correct{border-color:#2a9d8f;background:#e3f6f1;color:#146b5f}
+.quiz-option.wrong{border-color:#d94b42;background:#fdeceb;color:#a3312a}
+.quiz-fb{line-height:1.7;color:#44606c;min-height:24px}
+.quiz-score{font-size:46px;font-weight:800;color:#087e9b;margin:6px 0}
+body.dark .bin-panel{background:#193442;border-color:#2b4a5a;color:#cfe3ea}
+body.dark .bin-panel h3,body.dark .quiz-q{color:#7fd8e6}
+body.dark .quiz-card{background:#142a37;border-color:#25404f;color:#d8e8ee}
+body.dark .quiz-option{background:#193442;border-color:#2b4a5a;color:#d8e8ee}
+body.dark .quiz-option.correct{background:#12403a;border-color:#2a9d8f;color:#7fe0cf}
+body.dark .quiz-option.wrong{background:#4a2224;border-color:#d94b42;color:#ffb4ae}
+body.dark :is(.quiz-fb,.quiz-count,.bin-note){color:#a9c2cc}
+body.dark .quiz-progress{background:#27424f}
+.quiz-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-top:6px}
+.quiz-cat{padding:20px 12px;border-radius:16px;border:2px solid #d6e9ee;background:#f7fbfc;font:inherit;cursor:pointer;text-align:center;transition:.2s;color:#2c4a58}
+.quiz-cat:hover{transform:translateY(-4px);border-color:#53e1d2;box-shadow:0 8px 20px #07516d1f}
+.quiz-cat .e{display:block;font-size:38px;margin-bottom:6px}
+.quiz-cat b{display:block;font-size:17px;color:#07516d}
+.quiz-cat small{color:#607b87}
+.quiz-badge{margin-top:18px;padding:12px 16px;border-radius:12px;background:#fff7dd;border:1px solid #f0dc9a;color:#7a5b00;text-align:center;font-weight:700;line-height:1.6}
+.game-top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#607b87;font-weight:700;font-size:14px}
+.game-item{text-align:center;margin:16px 0 20px}
+.game-item .e{display:block;font-size:76px;line-height:1.15}
+.game-item h3{margin:6px 0 0;color:#07516d}
+.game-bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.game-bin{padding:14px 8px;border:0;border-radius:14px;color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:.15s}
+.game-bin small{display:block;font-weight:500;opacity:.92;margin-top:2px}
+.game-bin:hover:not(:disabled){transform:translateY(-3px);filter:brightness(1.08)}
+.game-bin:disabled{cursor:default;opacity:.55}
+.game-bin.right{opacity:1;outline:4px solid #53e1d2}
+.game-bin.bad{opacity:1;outline:4px solid #d94b42}
+.check-item{display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border-radius:12px;cursor:pointer;line-height:1.6;color:#2c4a58}
+.check-item:hover{background:#f2f8fa}
+.check-item input{width:19px;height:19px;margin-top:3px;accent-color:#087e9b;flex:none}
+.check-item.done span{text-decoration:line-through;opacity:.6}
+body.dark .quiz-cat{background:#193442;border-color:#2b4a5a;color:#d8e8ee}
+body.dark :is(.quiz-cat b,.game-item h3){color:#7fd8e6}
+body.dark :is(.quiz-cat small,.game-top){color:#a9c2cc}
+body.dark .check-item{color:#d8e8ee}
+body.dark .check-item:hover{background:#193442}
+body.dark .quiz-badge{background:#3a3217;border-color:#6b5a20;color:#f3d36b}
+.pledge-input{width:100%;padding:12px 14px;border-radius:12px;border:2px solid #d6e9ee;font:inherit;margin:8px 0 14px;background:#f7fbfc;color:#2c4a58;box-sizing:border-box}
+.pledge-input:focus{outline:none;border-color:#53e1d2}
+body.dark .pledge-input{background:#193442;border-color:#2b4a5a;color:#d8e8ee}
+.modal-bg{position:fixed;inset:0;z-index:200;background:rgba(4,20,30,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .2s}
+.modal-box{background:#fff;border-radius:20px;padding:26px;max-width:420px;width:100%;box-shadow:0 20px 60px #00000055;animation:pop .22s ease}
+.modal-box h3{margin:0 0 10px;color:#07516d}
+.modal-box p{margin:0;line-height:1.7;color:#44606c}
+.modal-row{display:flex;gap:12px;justify-content:flex-end;margin-top:20px}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(8px)}}
+.fact-wrap{margin-top:34px;margin-bottom:0}
+.fact-card{display:flex;gap:18px;align-items:center;max-width:900px;margin:0 auto;padding:18px 22px;border-radius:18px;background:linear-gradient(135deg,#eafafa,#f4fbfd);border:1px solid #c9e8e7;box-shadow:0 6px 22px #07516d12}
+.fact-ic{font-size:36px;flex:none}
+.fact-body{flex:1;min-width:0}
+.fact-body small{color:#087e9b;font-weight:800;letter-spacing:.08em;font-size:11px}
+.fact-t{margin:4px 0 8px;line-height:1.7;color:#2c4a58;font-size:15.5px;animation:fadeIn .5s}
+.fact-dots{display:flex;gap:6px}
+.fact-dot{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:#c7dfe5;cursor:pointer}
+.fact-dot.on{background:#087e9b;width:22px;border-radius:6px}
+.fact-next{border:0;background:#087e9b;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;flex:none}
+.fact-next:hover{filter:brightness(1.1)}
+@media(max-width:600px){.fact-card{flex-wrap:wrap}.fact-next{width:100%}}
+body.dark .modal-box{background:#142a37;color:#d8e8ee}
+body.dark .modal-box h3{color:#7fd8e6}
+body.dark .modal-box p,body.dark .fact-t{color:#a9c2cc}
+body.dark .fact-card{background:#193442;border-color:#2b4a5a}
+body.dark .fact-dot{background:#35566a}
+body.dark .fact-dot.on{background:#53e1d2}
+.preview{position:relative}
+.preview.live::after{content:"";position:absolute;left:18px;right:18px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#53e1d2,transparent);box-shadow:0 0 14px #53e1d2;animation:scan 2.4s linear infinite;pointer-events:none}
+@keyframes scan{from{top:18px}to{top:calc(100% - 22px)}}
+.live-hud{position:absolute;left:26px;right:26px;bottom:26px;padding:12px 16px;border-radius:14px;background:rgba(4,25,38,.8);backdrop-filter:blur(6px);color:#fff;display:grid;gap:5px;text-align:left}
+.live-hud[hidden]{display:none}
+.live-head{font-size:11px;letter-spacing:.1em;font-weight:800;color:#53e1d2;display:flex;align-items:center;gap:7px}
+.live-head i{width:9px;height:9px;border-radius:50%;background:#ff4d4d;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.live-main{font-size:24px;font-weight:800;line-height:1.2}
+.live-row{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:12px;opacity:.9}
+.live-track{height:7px;background:#ffffff26;border-radius:5px;overflow:hidden}
+.live-track span{display:block;height:100%;border-radius:5px;transition:width .25s}
+.tm-card{max-width:860px}
+.tm-chips{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+.tm-chip{padding:9px 14px;border-radius:999px;border:2px solid #d6e9ee;background:#f7fbfc;font:inherit;font-weight:700;color:#2c4a58;cursor:pointer;transition:.2s}
+.tm-chip.on{background:#087e9b;border-color:#087e9b;color:#fff}
+.tm-canvas{display:block;width:100%;height:auto;border-radius:16px;background:#0b6f95}
+.tm-when{margin:14px 0 4px;font-size:26px;font-weight:800;color:#087e9b}
+.tm-range{width:100%;accent-color:#087e9b;margin:4px 0 10px}
+.tm-msg{min-height:56px;line-height:1.7;color:#44606c;margin:6px 0 12px}
+body.dark .tm-chip{background:#193442;border-color:#2b4a5a;color:#d8e8ee}
+body.dark .tm-chip.on{background:#087e9b;border-color:#53e1d2;color:#fff}
+body.dark .tm-when{color:#53e1d2}
+body.dark .tm-msg{color:#a9c2cc}
+.hero{position:relative;overflow:hidden}
+.hero-content{position:relative;z-index:1;will-change:transform}
+.hero-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero-content>*{animation:rise .9s ease backwards}
+.hero-content>*:nth-child(2){animation-delay:.12s}
+.hero-content>*:nth-child(3){animation-delay:.24s}
+.hero-content>*:nth-child(4){animation-delay:.36s}
+@media(prefers-reduced-motion:reduce){.hero-content>*{animation:none}}
+.cmd-pill{position:absolute;right:18px;top:50%;transform:translateY(-50%);display:flex;gap:8px;align-items:center;padding:7px 12px;border-radius:999px;border:1px solid #ffffff40;background:#ffffff1a;color:#fff;font:inherit;font-size:13px;cursor:pointer;transition:.2s}
+.cmd-pill:hover{background:#ffffff33}
+.cmd-pill kbd{font:inherit;font-size:11px;padding:2px 6px;border-radius:6px;background:#00000033}
+@media(max-width:900px){.cmd-pill kbd{display:none}}
+@media(max-width:700px){.cmd-pill{top:10px;right:10px;transform:none;padding:6px 10px}}
+.cmd-bg{position:fixed;inset:0;z-index:300;background:rgba(4,20,30,.55);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;animation:fadeIn .15s}
+.cmd-box{width:100%;max-width:560px;background:#fff;border-radius:18px;box-shadow:0 24px 70px #00000066;overflow:hidden;animation:pop .2s ease}
+.cmd-input{width:100%;box-sizing:border-box;padding:18px 20px;border:0;border-bottom:1px solid #e3eef1;font:inherit;font-size:17px;outline:none;background:transparent;color:#2c4a58}
+.cmd-list{max-height:min(52vh,420px);overflow:auto;padding:8px}
+.cmd-item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:12px;background:transparent;font:inherit;cursor:pointer;color:#2c4a58}
+.cmd-item.on{background:#e6f6f7}
+.cmd-i{font-size:22px;width:30px;text-align:center;flex:none}
+.cmd-txt b{display:block;font-size:15px;color:#07516d}
+.cmd-txt small{color:#6b8791}
+.cmd-empty{padding:26px;text-align:center;color:#6b8791}
+.cmd-hint{padding:9px 16px;border-top:1px solid #e3eef1;font-size:12px;color:#7d929a}
+.flash,.reveal.in.flash{animation:flash 1.6s ease}
+@keyframes flash{30%{box-shadow:0 0 0 8px #53e1d266}}
+.quiz-card{scroll-margin-top:calc(var(--hh) + 14px)}
+body.dark .cmd-box{background:#142a37}
+body.dark .cmd-input{color:#d8e8ee;border-color:#25404f}
+body.dark .cmd-item{color:#d8e8ee}
+body.dark .cmd-item.on{background:#1e4050}
+body.dark .cmd-txt b{color:#7fd8e6}
+body.dark :is(.cmd-txt small,.cmd-empty,.cmd-hint){color:#a9c2cc}
+body.dark .cmd-hint{border-color:#25404f}
+.conf-panel{margin-top:18px;padding:16px 20px;border-radius:16px;background:#f7fbfc;border:1px solid #d6e9ee;border-left:6px solid #c18422}
+.conf-panel[hidden]{display:none}
+.conf-panel.lv-hi{border-left-color:#2a9d8f}
+.conf-panel.lv-lo{border-left-color:#d94b42}
+.conf-panel h3{margin:0 0 8px;color:#07516d;font-size:17px}
+.conf-panel p,.conf-panel ul{margin:0;line-height:1.7;color:#44606c}
+.conf-panel ul{padding-left:20px}
+.conf-badge{padding:3px 12px;border-radius:999px;color:#fff;font-size:13px;margin-left:4px;background:#c18422}
+.lv-hi .conf-badge{background:#2a9d8f}
+.lv-lo .conf-badge{background:#d94b42}
+body.dark .conf-panel{background:#193442;border-color:#2b4a5a}
+body.dark .conf-panel h3{color:#7fd8e6}
+body.dark :is(.conf-panel p,.conf-panel ul){color:#cfe3ea}
+.drop-hint{font-size:13px;color:#6b8791;margin:12px 0 8px;text-align:center}
+.preview.drop{border-color:#53e1d2;background:#e3fafa}
+body.dark .drop-hint{color:#a9c2cc}
+body.dark .preview.drop{background:#1e4050}
+.info-panel{margin-top:18px;padding:16px 20px;border-radius:16px;background:#f7fbfc;border:1px solid #d6e9ee}
+.info-panel[hidden]{display:none}
+.info-panel h3{margin:0 0 8px;color:#07516d;font-size:17px}
+.info-panel p,.info-panel ul{margin:0 0 8px;line-height:1.75;color:#44606c}
+.info-panel ul{padding-left:20px}
+.info-panel li{margin-bottom:6px}
+.info-panel .fine{font-size:12.5px;color:#6b8791}
+.cond-chips{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}
+.cond-score{font-weight:800;color:#087e9b!important}
+.risk-acc{max-width:900px;margin:0 auto;display:grid;gap:14px}
+.risk-item{background:#fff;border:1px solid #d6e9ee;border-radius:18px;box-shadow:0 6px 20px #07516d10;overflow:hidden}
+.risk-item summary{cursor:pointer;padding:16px 22px;font-size:19px;font-weight:800;color:#07516d;list-style:none;display:flex;align-items:center;gap:10px}
+.risk-item summary::-webkit-details-marker{display:none}
+.risk-item summary::after{content:"＋";margin-left:auto;color:#087e9b;font-size:22px}
+.risk-item[open] summary::after{content:"−"}
+.risk-item .ri-e{font-size:28px}
+.risk-body{padding:0 22px 20px}
+.risk-body h4{margin:14px 0 8px;color:#087e9b}
+.risk-body ul{margin:0;padding-left:20px;line-height:1.8;color:#44606c}
+.cond-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.cond-box{background:#f2f8fa;border-radius:12px;padding:12px 14px}
+.cond-box b{display:block;color:#07516d;margin-bottom:4px;font-size:14px}
+.cond-box p{margin:0;font-size:13.5px;line-height:1.65;color:#536f7c}
+body.dark .info-panel{background:#193442;border-color:#2b4a5a}
+body.dark .info-panel h3{color:#7fd8e6}
+body.dark :is(.info-panel p,.info-panel ul){color:#cfe3ea}
+body.dark .info-panel .fine{color:#a9c2cc}
+body.dark .risk-item{background:#142a37;border-color:#25404f}
+body.dark .risk-item summary{color:#7fd8e6}
+body.dark .risk-body ul{color:#cfe3ea}
+body.dark .cond-box{background:#193442}
+body.dark .cond-box b{color:#7fd8e6}
+body.dark .cond-box p{color:#a9c2cc}
+.damage-line{display:inline-block;margin:6px auto 0;padding:6px 16px;border-radius:999px;font-weight:700;font-size:14px;background:#7d929a}
+.main-result p.damage-line{color:#fff}
+.damage-line[hidden]{display:none}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">🌊 Blue<span>Scan</span></div>
+    <nav>
+        <a href="#anasayfa">Ana Sayfa</a>
+        <a href="#proje-amaci">Projenin Amacı</a>
+        <a href="#deniz-kirliligi">Deniz Kirliliği</a>
+        <a href="#analiz">Atık Analizi</a>
+        <a href="#bilgi">Atık Bilgileri</a>
+        <a href="#riskler">Riskler</a>
+        <a href="#test">Bilgi Testi</a>
+        <a href="#etkinlik">Etkinlikler</a>
+        <a href="#kaynakca">Kaynakça</a>
+    </nav>
+</header>
+
+<section class="hero" id="anasayfa">
+    <canvas class="hero-canvas" id="heroCanvas" aria-hidden="true"></canvas>
+    <div class="hero-content">
+        <div class="hero-label">🌍 YAPAY ZEKÂ DESTEKLİ ÇEVRE PROJESİ</div>
+        <h1>Denizlerimizi <span>Birlikte</span> Koruyalım!</h1>
+        <p>
+            Denizlerde ve çevremizde bulunan atıkların tanınmasına yardımcı olan
+            BlueScan ile plastik, metal, cam ve kâğıt/karton gibi atıkları yapay zekâ desteğiyle
+            sınıflandır. Atıkların çevresel etkileri hakkında bilgi edin ve
+            temiz bir gelecek için farkındalık oluştur.
+        </p>
+        <div class="hero-buttons">
+            <a href="#analiz">♻️ Atık Analizine Başla</a>
+        </div>
+    </div>
+</section>
+
+<main>
+
+<section class="container fact-wrap">
+    <div class="fact-card" id="factCard"></div>
+</section>
+
+<section class="container" id="amac">
+    <div class="section-heading">
+        <h2>🌊 BlueScan Nedir?</h2>
+        <p>Deniz atıklarını yapay zekâ ile tanımaya ve çevresel etkilerini öğrenmeye yardımcı olan bir farkındalık projesi.</p>
+    </div>
+
+    <div class="about-grid">
+        <div class="about-item">
+            <div class="emoji">🤖</div>
+            <h3>Yapay Zekâ ile Tanıma</h3>
+            <p>BlueScan, yüklenen fotoğrafı inceleyerek atığın hangi kategoriye ait olduğunu tahmin eder. Bunun için Teachable Machine ile eğitilmiş bir görüntü sınıflandırma modelini kullanır. Sonucu tek bir etiketle sınırlamaz, her kategori için tahmin yüzdelerini de gösterir.</p>
+        </div>
+        <div class="about-item">
+            <div class="emoji">🧴</div>
+            <h3>Plastik Atıklar</h3>
+            <p>Şişe, poşet ve ambalaj gibi plastikleri tanımaya çalışır. Plastiklerin yutulma, dolanma ve mikroplastiklere ayrılma riski bulunur.</p>
+        </div>
+        <div class="about-item">
+            <div class="emoji">🥫</div>
+            <h3>Metal Atıklar</h3>
+            <p>İçecek kutuları ve diğer metal atıkları sınıflandırır. Keskin kenarlar canlıları yaralayabilir; kalıcılık metalin türüne göre değişir.</p>
+        </div>
+        <div class="about-item">
+            <div class="emoji">🍾</div>
+            <h3>Cam Atıklar</h3>
+            <p>Cam şişe ve benzeri atıkları tanımaya çalışır. Kırık cam parçaları canlılar için kesilme ve yaralanma tehlikesi oluşturabilir.</p>
+        </div>
+        <div class="about-item">
+            <div class="emoji">📦</div>
+            <h3>Diğer Atıklar</h3>
+            <p>Kâğıt, karton ve benzeri atıklar bu kategoride değerlendirilir. Islanarak yumuşayabilir ve zamanla parçalanabilir; yine de deniz ortamında kirlilik oluşturabilir.</p>
+        </div>
+        <div class="about-item">
+            <div class="emoji">🌍</div>
+            <h3>Çevresel Bilgilendirme</h3>
+            <p>Analiz sonucunda atığın risk puanı, deniz canlıları üzerindeki olası etkileri ve doğada kalma süresine ilişkin bilgiler sunar.</p>
+        </div>
+    </div>
+
+    <div class="subsection" id="proje-amaci">
+        <h3>Projenin Amacı</h3>
+        <p>BlueScan'in amacı, atıkların türünü tanımayı kolaylaştırarak deniz kirliliğinin canlılar ve ekosistem üzerindeki etkileri konusunda farkındalık oluşturmaktır. Teknolojiyi çevre eğitimiyle bir araya getirerek kullanıcıları atıkları doğru ayrıştırmaya ve denizleri korumaya teşvik eder. Proje, her kullanıcının günlük hayatta karşılaştığı bir atığın denize ulaştığında neden tehlike oluşturabildiğini fark etmesini hedefler. Böylece küçük alışkanlık değişikliklerinin deniz ekosistemini korumadaki gücünü göstermeyi amaçlar.</p>
+    </div>
+</section>
+
+<section class="container" id="deniz-kirliligi">
+    <div class="section-heading">
+        <h2>🌊 Denizlerin Altında Neler Oluyor?</h2>
+        <p>Deniz kirliliği yalnızca kıyılarda görülen çöplerden ibaret değildir.</p>
+    </div>
+    <p class="story-intro">
+        Plastik parçaları, terk edilmiş balıkçı ağları, ambalajlar ve diğer atıklar
+        akıntılarla taşınarak su yüzeyinde, su kolonunda veya deniz tabanında birikebilir.
+        Bazı atıklar gözle kolayca fark edilirken mikroplastikler çok küçük oldukları
+        için fark edilmeden canlıların yaşam alanlarına karışabilir.
+    </p>
+    <div class="pollution-gallery">
+        <article class="photo-card">
+            <img src="https://www.noaa.gov/sites/default/files/styles/sc_800x450/public/legacy/image/2019/Jun/PHOTO%20-%20Engangled%20green%20sea%20turtle%20-%20UNKNOWN%20-%20NOAA%20-%201120x534%20-%20Landscape.jpg?itok=FehA_84h" alt="Terk edilmiş balıkçı ağına dolanmış deniz kaplumbağası" loading="lazy">
+            <div><h3>Atıklara Dolanma</h3><p>Balıkçı ağları ve misinalar kaplumbağa, fok ve balinaların hareketini kısıtlayabilir; yüzme ve beslenmeyi zorlaştırabilir.</p><p class="photo-credit">Fotoğraf: NOAA · Görsel, NOAA'nın deniz atıklarının canlılara etkileri sayfasından alınmıştır.</p></div>
+        </article>
+        <article class="photo-card">
+            <img src="https://www.noaa.gov/sites/default/files/styles/landscape_width_1275/public/legacy/image/2019/Jun/PHOTO%20-%20Hawaiian%20Monk%20Seal%20sits%20upon%20a%20derelict%20fishing%20net%20in%20PMNM%20-%202014%20-%20NOAA%20-%201120x534%20-%20Landscape.jpg?h=4e40fadb&itok=qDTaFXM0" alt="Denizde terk edilmiş balıkçı ağları arasında bulunan fok" loading="lazy">
+            <div><h3>Terk Edilmiş Ağlar</h3><p>Kaybolan veya terk edilen av araçları, kullanılmadıkları hâlde canlıları yakalamaya devam edebilir. Bu duruma hayalet avcılık denir.</p><p class="photo-credit">Fotoğraf: NOAA · Deniz atıkları ve hayalet avcılık bilgilendirmesi.</p></div>
+        </article>
+        <article class="photo-card">
+            <img src="https://www.noaa.gov/sites/default/files/styles/sc_360x204/public/legacy/image/2019/Jun/PHOTO%20-%20Marine%20Debris%20Samples%20-%202014%20-%201120x534%20-%20Landscape.jpg?itok=ZycSpI42" alt="Deniz ortamından toplanmış plastik ve ambalaj atıkları" loading="lazy">
+            <div><h3>Plastik ve Ambalaj Kirliliği</h3><p>Şişeler, kaplar ve ambalajlar dalga ve güneş ışığının etkisiyle küçük parçalara ayrılabilir. Bu parçalar mikroplastik kirliliğine katkıda bulunur.</p><p class="photo-credit">Fotoğraf: NOAA · Deniz atığı örnekleri.</p></div>
+        </article>
+    </div>
+    <div class="subsection with-photo">
+        <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Albatross_at_Midway_Atoll_Refuge_%288080507529%29.jpg?width=900" alt="Midway Atolü'nde bir albatros" loading="lazy" onerror="this.style.display='none'">
+        <div>
+            <h3>Kirlilik Bir Canlıyı Nasıl Etkiler?</h3>
+            <p>Bir atık canlı tarafından yiyecek sanılarak yutulabilir, vücuduna dolanabilir veya keskin kenarlarıyla yaralanmaya yol açabilir. Büyük atıklar mercanları ve deniz çayırlarını örtebilir. Küçük plastik parçaları ise besin ağına girebilecek kadar küçülebilir.</p>
+            <p>Yutulan atıklar mide ve bağırsaklarda birikerek canlının doyduğunu sanıp beslenmeyi bırakmasına neden olabilir. Ağ ve misina gibi atıklara dolanan canlılar yüzmekte, kaçmakta ve nefes almak için yüzeye çıkmakta zorlanabilir. Mikroplastikler küçük canlılar tarafından yendiğinde besin zinciri boyunca daha büyük canlılara kadar taşınabilir.</p>
+        </div>
+    </div>
+</section>
+
+<section class="container" id="analiz">
+    <div class="section-heading">
+        <h2>🔍 BlueScan Atık Analiz Sistemi</h2>
+        <p>Bir görsel yükle veya kameranı kullanarak atık türünü öğren.</p>
+    </div>
+
+    <div class="card">
+        <div id="modelStatus" class="status">Yapay zekâ modeli yükleniyor...</div>
+
+        <div class="button-area">
+            <button class="btn primary" id="fileButton">📁 Dosya Seç</button>
+            <button class="btn secondary" id="cameraButton">📷 Kamerayı Aç</button>
+        </div>
+
+        <input type="file" id="fileInput" accept="image/*" hidden>
+
+        <p class="drop-hint">💡 Fotoğrafı aşağıdaki alana sürükleyip bırakabilir veya kopyaladığın görseli Ctrl/⌘ + V ile yapıştırabilirsin.</p>
+        <div class="preview" id="previewArea">
+            <div class="empty-icon">🌊</div>
+            <p class="empty-text">
+                Henüz görsel seçilmedi.<br>
+                Dosya seçebilir veya kameranı açabilirsin.
+            </p>
+            <img id="previewImage" alt="Seçilen atık görseli" style="display:none">
+            <video id="cameraVideo" autoplay playsinline muted></video>
+            <canvas id="cameraCanvas"></canvas>
+            <div class="live-hud" id="liveHud" hidden></div>
+        </div>
+
+        <div class="camera-panel" id="cameraPanel">
+            <p style="font-weight:bold;margin-bottom:12px;color:#07516d">Kullanmak istediğin kamerayı seç:</p>
+            <div class="camera-choice">
+                <button class="btn secondary" id="frontCameraButton">🤳 Ön Kamera</button>
+                <button class="btn secondary selected" id="backCameraButton">📷 Arka Kamera</button>
+            </div>
+            <p class="camera-caption" id="cameraCaption">Arka kamera seçili.</p>
+            <div class="button-area">
+                <button class="btn dark" id="liveButton">🔴 Canlı Tespit</button>
+                <button class="btn green" id="captureButton">📸 Fotoğrafı Çek ve Analiz Et</button>
+                <button class="btn red" id="stopCameraButton">Kamerayı Kapat</button>
+            </div>
+        </div>
+
+        <div class="button-area">
+            <button class="btn primary" id="analyzeButton" disabled>🔍 Atıkları Tespit Et</button>
+            <button class="btn secondary" id="resetButton">↻ Yeniden Başla</button>
+        </div>
+
+        <div class="results" id="results">
+            <h2 class="result-title">🌱 Analiz Sonucu</h2>
+
+            <div class="main-result">
+                <div class="emoji">♻️</div>
+                <p>Tespit edilen atık kategorisi</p>
+                <h3 id="mainPrediction">-</h3>
+                <p id="mainConfidence">Güven oranı: -</p>
+                <p class="damage-line" id="damageLine" hidden></p>
+            </div>
+
+            <div class="card">
+                <h3 style="color:#07516d;margin-bottom:18px">Sınıflandırma Yüzdeleri</h3>
+                <div id="predictionBars"></div>
+            </div>
+
+            <div class="section-heading" style="margin-top:30px">
+                <h2>⚠️ Çevresel Tehlike ve Doğada Kalma Süresi</h2>
+                <p>Tüm sınıflandırma yüzdeleri birlikte değerlendirilir; yakın olasılıklar da risk ve çevre açıklamalarına yansıtılır.</p>
+            </div>
+
+            <div class="risk-score-wrap">
+                <div class="risk-score-top">
+                    <h3 style="color:#07516d">BlueScan Çevresel Risk Puanı</h3>
+                    <div class="risk-score-number" id="riskScore">-</div>
+                </div>
+                <div class="risk-score-track"><div class="risk-score-fill" id="riskScoreFill"></div></div>
+                <p class="risk-score-caption" id="riskScoreCaption">
+                    Bu puan, atık türüne ilişkin genel bilgilendirme amaçlı karşılaştırmalı bir değerlendirmedir; ölçülmüş zarar olasılığı değildir.
+                </p>
+            </div>
+
+            <div class="risk-grid">
+                <div class="risk-card">
+                    <h3>Canlılar İçin Risk Seviyesi</h3>
+                    <div class="risk-level" id="riskLevel">-</div>
+                    <p id="riskText"></p>
+                </div>
+
+                <div class="risk-card">
+                    <h3>Denizde Kalma / Parçalanma Süresi</h3>
+                    <div class="risk-level" id="timeLevel" style="font-size:20px">-</div>
+                    <p id="decompositionText"></p>
+                </div>
+            </div>
+
+            <div class="risk-start-panel" id="riskTimingPanel">
+                <h3>⏱️ Canlılar İçin Tehlike Ne Zaman Başlar?</h3>
+                <p>Olası atık türlerinin her biri için tehlikenin başlangıcı ayrı ayrı açıklanır.</p>
+            </div>
+
+            <div class="info-panel" id="whyPanel" hidden></div>
+            <div class="info-panel" id="condPanel" hidden></div>
+            <div class="conf-panel" id="confPanel" hidden></div>
+
+            <div class="bin-panel" id="binPanel" hidden>
+                <h3>♻️ Bu Atığı Nereye Atmalıyım?</h3>
+                <div class="bin-row"><span class="bin-chip" id="binChip"></span><p id="binText"></p></div>
+                <ul id="binTips"></ul>
+                <p class="bin-note">Renkler Sıfır Atık uygulamasına göre genel bir yönlendirmedir; belediyene göre değişebilir. Atığı asla deniz veya kıyıya bırakma.</p>
+            </div>
+
+
+            <div class="result-note" id="resultNote"></div>
+            <div class="button-area">
+                <button class="btn green" id="pdfButton">📄 PDF Raporunu İndir</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" id="devicePanel">
+        <h3 style="color:#07516d">👤 Kullanıcı Geçmişi ve Cihaz İstatistikleri</h3>
+        <div class="stat-row" id="statRow"></div>
+        <div id="historyList"></div>
+        <div class="button-area">
+            <button class="btn red" id="resetStatsButton">🗑️ Tüm İstatistikleri Sıfırla</button>
+        </div>
+    </div>
+</section>
+
+<section class="container" id="bilgi">
+    <div class="section-heading">
+        <h2>🐠 Atıklar ve Deniz Yaşamı</h2>
+        <p>Farklı atık türlerinin doğaya etkilerini tanıyalım.</p>
+    </div>
+
+    <img class="banner-photo" src="https://commons.wikimedia.org/wiki/Special:FilePath/Beach_in_Sharm_el-Naga02.jpg?width=1400" alt="Kıyıya vuran deniz atıkları" loading="lazy" onerror="this.style.display='none'">
+    <div class="waste-grid">
+        <div class="waste-item">
+            <div class="emoji">🧴</div>
+            <h3>Plastik Atıklar</h3>
+            <p>Poşetler, şişeler, ambalajlar ve misinalar kaplumbağa, kuş ve balıklar tarafından yutulabilir ya da canlılara dolanabilir. Güneş ışığı ve dalgalar plastiği küçük parçalara ayırabilir; bu parçalar çevrede kalmaya devam edebilir.</p>
+        </div>
+        <div class="waste-item">
+            <div class="emoji">🥫</div>
+            <h3>Metal Atıklar</h3>
+            <p>İçecek kutuları, konserve kutuları ve metal parçalar uzun süre çevrede kalabilir. Paslanma ve aşınma koşulları değiştirse de keskin kenarlar canlıları yaralayabilir. Metal türü bilinmeden tek bir süre vermek doğru değildir.</p>
+        </div>
+        <div class="waste-item">
+            <div class="emoji">🍾</div>
+            <h3>Cam Atıklar</h3>
+            <p>Camın deniz ortamında ne kadar sürede ortadan kalkacağına ilişkin güvenilir, tek bir süre yoktur. Kırık parçalar deniz tabanında veya kıyıda uzun süre kalıp canlıları ve insanları kesebilir.</p>
+        </div>
+        <div class="waste-item">
+            <div class="emoji">🌿</div>
+            <h3>Diğer Atıklar</h3>
+            <p>Bu kategori kâğıt, karton ve benzeri atıkları kapsayabilir. Kâğıt ve karton deniz suyunu emerek yumuşar ve zamanla parçalanır. Ancak kaplamalı ambalajlar veya farklı malzemeler içeren ürünler daha uzun süre kalabilir. “Diğer” sınıfı başka malzemeleri de kapsayabileceğinden sonuç kesin malzeme tespiti değildir.</p>
+        </div>
+    </div>
+
+    <div class="section-heading" style="margin-top:55px">
+        <h2>💡 BlueScan Nasıl Kullanılır?</h2>
+        <p>Fotoğraf eklemeden sonuçları incelemeye kadar şu adımları izle.</p>
+    </div>
+
+    <div class="steps-grid">
+        <div class="step-item">
+            <div class="emoji">🟢</div>
+            <h3>1. Modelin Hazır Olmasını Bekle</h3>
+            <p>Analiz alanındaki durum göstergesinde yapay zekânın hazır olduğunu belirten yazıyı gör. Model yüklenmeden analiz başlatılamaz.</p>
+        </div>
+        <div class="step-item">
+            <div class="emoji">📷</div>
+            <h3>2. Fotoğraf Ekle</h3>
+            <p>Dosya Seç düğmesiyle cihazından fotoğraf yükleyebilir veya kameranı açarak yeni bir görüntü çekebilirsin.</p>
+        </div>
+        <div class="step-item">
+            <div class="emoji">🔎</div>
+            <h3>3. Atığı Net Göster</h3>
+            <p>Atığın fotoğrafta belirgin olmasına, yeterli ışık bulunmasına ve görüntünün bulanık olmamasına dikkat et.</p>
+        </div>
+        <div class="step-item">
+            <div class="emoji">🤖</div>
+            <h3>4. Analizi Başlat</h3>
+            <p>Fotoğrafı yükledikten sonra Atıkları Tespit Et düğmesine bas. Kamerayla çektiğin fotoğraf otomatik olarak analiz edilebilir.</p>
+        </div>
+        <div class="step-item">
+            <div class="emoji">📊</div>
+            <h3>5. Sonuçları İncele</h3>
+            <p>Atığın kategorisini ve yapay zekânın tahmin yüzdelerini incele. Yüzdeler birbirine yakınsa atığı daha net ve tek başına görünecek şekilde yeniden çekmek sonucu iyileştirebilir.</p>
+        </div>
+        <div class="step-item">
+            <div class="emoji">🌍</div>
+            <h3>6. Çevresel Etkileri Öğren</h3>
+            <p>Risk puanını, denizde oluşturabileceği tehlikeleri ve yaklaşık doğada kalma süresini incele.</p>
+        </div>
+    </div>
+
+    <div class="howto-note"><strong>İpucu:</strong> BlueScan fotoğraftaki görüntüye göre tahmin yapar; nesnenin gerçek malzemesini laboratuvar gibi doğrulamaz. Bu nedenle sonuçları bilgilendirme amacıyla değerlendirmelisin.</div>
+</section>
+
+<section class="container" id="riskler">
+    <div class="section-heading">
+        <h2>⚠️ Her Atık Neden Riskli?</h2>
+        <p>Atığın türü ve durumu, denize verdiği zararı değiştirir. Aşağıdan her atığı ayrı ayrı incele.</p>
+    </div>
+    <div class="risk-acc" id="riskAcc"></div>
+</section>
+
+<section class="container" id="test">
+    <div class="section-heading">
+        <h2>🧠 Bilgini Test Et</h2>
+        <p>Bir kategori seç ve 5 soruyla bilgini dene.</p>
+    </div>
+    <div class="quiz-card" id="quizCard"></div>
+</section>
+
+<section class="container" id="etkinlik">
+    <div class="section-heading">
+        <h2>🎮 Etkinlikler</h2>
+        <p>Zamanda yolculuk yap, atık ayırmayı oyunla öğren ve kıyı temizliğine hazırlan.</p>
+    </div>
+    <div class="quiz-card tm-card" id="timeCard"></div>
+    <div class="quiz-card" id="gameCard" style="margin-top:26px"></div>
+
+    <div class="quiz-card" id="checkCard" style="margin-top:26px"></div>
+    <div class="quiz-card" id="pledgeCard" style="margin-top:26px"></div>
+</section>
+
+<section class="container" id="kaynakca">
+    <div class="section-heading">
+        <h2>📚 Bilimsel Kaynakça</h2>
+        <p>BlueScan'de sunulan deniz atıkları ve çevresel etkiler hakkındaki bilgiler için yararlanılan kaynaklar.</p>
+    </div>
+
+    <div class="source-list">
+        <div class="source-item">
+            <h3>1. NOAA – Deniz atıkları ne kadar sürede parçalanır?</h3>
+            <p>Bu açıklama, plastik, cam ve diğer atıkların deniz ortamında neden farklı hızlarda parçalandığını ele alır. Sürelerin malzeme ve çevre koşullarına bağlı olduğunu, plastiğin küçük parçalara ayrılmasının tamamen yok olduğu anlamına gelmediğini öğrenebilirsiniz.</p>
+            <a href="https://oceanservice.noaa.gov/facts/degrade.html" target="_blank" rel="noopener noreferrer">NOAA – Parçalanma süreleri</a>
+        </div>
+        <div class="source-item">
+            <h3>2. UNEP – Pollution to Solution: Deniz çöpleri ve plastik kirliliği</h3>
+            <p>Birleşmiş Milletler Çevre Programı'nın görsel ve etkileşimli içeriğidir. Plastiklerin deniz canlılarına, biyolojik çeşitliliğe ve ekosistemlerin işleyişine etkilerini; kaplumbağa, kuş ve deniz memelilerinden örneklerle açıklar.</p>
+            <a href="https://www.unep.org/interactives/pollution-to-solution/?lang=EN" target="_blank" rel="noopener noreferrer">UNEP – Etkileşimli değerlendirmeyi incele</a>
+        </div>
+        <div class="source-item">
+            <h3>3. European Environment Agency (EEA) – Deniz kirliliği ve ekosistemler</h3>
+            <p>Avrupa denizlerinde atıkların nerelerde biriktiğini ve deniz canlılarını nasıl etkilediğini inceler. Plastiklerin yanı sıra kirleticilerin taşınması, balıkçılık ekipmanları ve Akdeniz'deki deniz çöpü sorununa ilişkin veriler sunar.</p>
+            <a href="https://www.eea.europa.eu/en/analysis/publications/zero-pollution/ecosystems/marine-pollution-and-ecosystems/" target="_blank" rel="noopener noreferrer">EEA – Deniz kirliliği analizini oku</a>
+        </div>
+        <div class="source-item">
+            <h3>4. IUCN – Marine Plastic Pollution Issues Brief</h3>
+            <p>Uluslararası Doğa Koruma Birliği'nin bilimsel bilgi notu; plastik kirliliğinin kaynaklarını, okyanuslara taşınma yollarını, deniz canlılarının plastik yutma ve atıklara dolanma risklerini küresel ölçekte özetler.</p>
+            <a href="https://iucn.org/sites/default/files/2024-04/marine-plastic-pollution-issues-brief_nov21-april-2024-small-update_0.pdf" target="_blank" rel="noopener noreferrer">IUCN – Plastik kirliliği bilgi notunu aç (PDF)</a>
+        </div>
+        <div class="source-item">
+            <h3>5. Frontiers in Marine Science – Deniz atıkları ve deniz canlıları üzerine bilimsel derleme</h3>
+            <p>Hakemli bilimsel makale; deniz canlılarının atıkları yutması, ağ ve misinalara dolanması gibi etkileşimleri ve araştırmalarda kullanılan değerlendirme yöntemlerini ele alır. Projedeki canlılara yönelik risk açıklamalarının bilimsel arka planını incelemek için kullanılabilir.</p>
+            <a href="https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2023.1225114/full" target="_blank" rel="noopener noreferrer">Frontiers – Bilimsel makaleyi oku</a>
+        </div>
+    </div>
+
+    <div class="method-note">
+        <strong>Bilimsel verilerin yorumlanması:</strong> Doğada kalma süreleri yaklaşık tahminlerdir; ürünün yapısı, güneş ışığı, sıcaklık, dalga ve bulunduğu derinlik süreyi değiştirir. Plastiklerin küçük parçalara ayrılması tamamen yok oldukları anlamına gelmez. Cam için kesin bir yok olma süresi vermek mümkün değildir; metalin kalıcılığı ise türüne ve kaplamasına bağlıdır.
+        <br><br>
+        <strong>BlueScan sonuçlarının sınırları:</strong> Yapay zekâ yalnızca fotoğraftaki görüntüye göre bir atık kategorisi tahmin eder; malzemenin kimyasal içeriğini, denizde ne kadar kaldığını veya belirli bir canlıya vereceği zararı ölçmez. Risk düzeyi ve puanı, farkındalık amacıyla hazırlanmış genel bir karşılaştırmadır; bilimsel olarak ölçülmüş zarar olasılığı değildir. “Diğer” kategorisinde puan ve süre yalnızca kâğıt/karton varsayımıyla verilir; farklı bir malzeme için bu değerler belirlenemez.
+    </div>
+</section>
+
+</main>
+
+<footer>
+    <div class="logo">🌊 Blue<span>Scan</span></div>
+    <p>Atıkları Tanı, Geleceği Koru!</p>
+    <p>Yapay Zekâ Destekli Deniz Atıkları Farkındalık Projesi</p>
+    <p class="small-note">Atıkları tanımak, denizleri korumak için atılan ilk adımlardan biridir.</p>
+    <p class="small-note">Bilimsel dayanak ve açıklamalar için NOAA ve UNEP kaynakça bölümünü inceleyebilirsiniz.</p>
+</footer>
+
+<button class="mode-btn" id="modeButton" title="Açık / koyu mod" aria-label="Açık / koyu mod">🌙</button>
+
+<script>
+const MODEL_URL = "./model/";
+let model = null;
+let selectedImage = null;
+let cameraStream = null;
+let currentFacingMode = "environment";
+
+const modelStatus = document.getElementById("modelStatus");
+const fileInput = document.getElementById("fileInput");
+const previewImage = document.getElementById("previewImage");
+const cameraVideo = document.getElementById("cameraVideo");
+const cameraCanvas = document.getElementById("cameraCanvas");
+const previewArea = document.getElementById("previewArea");
+const cameraPanel = document.getElementById("cameraPanel");
+const analyzeButton = document.getElementById("analyzeButton");
+const results = document.getElementById("results");
+
+function catName(n){const k=String(n).trim().toLocaleLowerCase("tr-TR");return k.startsWith("plastik")?"Plastik":k.startsWith("metal")?"Metal":k.startsWith("cam")?"Cam":"Diğer";}
+function setStatus(message,type){
+    modelStatus.textContent=message;
+    modelStatus.className="status";
+    if(type) modelStatus.classList.add(type);
+}
+
+async function loadModel(){
+    try{
+        setStatus("Yapay zekâ modeli yükleniyor...");
+
+        if(typeof tmImage==="undefined"){
+            throw new Error("Teachable Machine kütüphanesi yüklenemedi.");
+        }
+
+        model=await tmImage.load(
+            MODEL_URL+"model.json",
+            MODEL_URL+"metadata.json"
+        );
+
+        setStatus("✓ Yapay zekâ hazır! Görsel ekleyebilirsin.","ready");
+        updateAnalyzeButton();
+
+    }catch(error){
+        console.error(error);
+        setStatus("Model yüklenemedi. Model klasörünü ve dosyalarını kontrol et.","error");
+    }
+}
+
+function updateAnalyzeButton(){
+    analyzeButton.disabled=!(model && selectedImage);
+}
+
+function hideEmptyMessage(){
+    const icon=previewArea.querySelector(".empty-icon");
+    const text=previewArea.querySelector(".empty-text");
+    if(icon) icon.style.display="none";
+    if(text) text.style.display="none";
+}
+
+function showEmptyMessage(){
+    const icon=previewArea.querySelector(".empty-icon");
+    const text=previewArea.querySelector(".empty-text");
+    if(icon) icon.style.display="block";
+    if(text) text.style.display="block";
+}
+
+function stopCamera(){
+    if(cameraStream){
+        cameraStream.getTracks().forEach(track=>track.stop());
+        cameraStream=null;
+    }
+
+    cameraVideo.srcObject=null;
+    cameraVideo.style.display="none";
+    cameraPanel.style.display="none";
+}
+
+function showSelectedImage(image){
+    stopCamera();
+    selectedImage=image;
+    previewImage.src=image.src;
+    previewImage.style.display="block";
+    hideEmptyMessage();
+    results.style.display="none";
+    updateAnalyzeButton();
+
+    setStatus(
+        model ? "✓ Görsel hazır. Analiz edebilirsin." : "Görsel hazır, model yükleniyor...",
+        model ? "ready" : ""
+    );
+}
+
+document.getElementById("fileButton").addEventListener("click",()=>{
+    fileInput.click();
+});
+
+fileInput.addEventListener("change",event=>{
+    const file=event.target.files[0];
+    if(!file) return;
+
+    if(!file.type.startsWith("image/")){
+        alert("Lütfen bir görsel dosyası seç.");
+        return;
+    }
+
+    const imageUrl=URL.createObjectURL(file);
+    const image=new Image();
+
+    image.onload=()=>showSelectedImage(image);
+    image.onerror=()=>alert("Görsel açılamadı. Başka bir dosya dene.");
+    image.src=imageUrl;
+});
+
+async function openCamera(facingMode){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+        alert("Kamera kullanımı için siteyi HTTPS veya localhost üzerinden açmalısın.");
+        return;
+    }
+
+    stopCamera();
+    selectedImage=null;
+    updateAnalyzeButton();
+
+    currentFacingMode=facingMode;
+    setStatus("Kamera izni bekleniyor...","");
+
+    try{
+        cameraStream=await navigator.mediaDevices.getUserMedia({
+            audio:false,
+            video:{
+                facingMode:{ideal:facingMode},
+                width:{ideal:1280},
+                height:{ideal:720}
+            }
+        });
+
+        cameraVideo.srcObject=cameraStream;
+        cameraVideo.style.display="block";
+        previewImage.style.display="none";
+        cameraVideo.style.transform="none";
+
+        hideEmptyMessage();
+        cameraPanel.style.display="block";
+        results.style.display="none";
+
+        await cameraVideo.play();
+
+        document.getElementById("frontCameraButton").classList.toggle("selected",facingMode==="user");
+        document.getElementById("backCameraButton").classList.toggle("selected",facingMode==="environment");
+
+        document.getElementById("cameraCaption").textContent=
+            facingMode==="user" ? "Ön kamera seçili." : "Arka kamera seçili.";
+
+        setStatus("✓ Kamera açıldı. Atığı görüntüye yerleştir.","ready");
+
+    }catch(error){
+        console.error("Kamera hatası:",error);
+
+        let message="Kamera açılamadı.";
+
+        if(error.name==="NotAllowedError" || error.name==="PermissionDeniedError"){
+            message="Kamera izni verilmedi. Tarayıcı ayarlarından kamera iznini aç.";
+        }else if(error.name==="NotFoundError"){
+            message="Seçilen kamera bulunamadı. Diğer kamerayı deneyebilirsin.";
+        }else if(error.name==="NotReadableError"){
+            message="Kamera başka bir uygulama tarafından kullanılıyor olabilir.";
+        }
+
+        setStatus(message,"error");
+        alert(message);
+    }
+}
+
+document.getElementById("cameraButton").addEventListener("click",()=>{
+    openCamera("environment");
+});
+
+document.getElementById("frontCameraButton").addEventListener("click",()=>{
+    openCamera("user");
+});
+
+document.getElementById("backCameraButton").addEventListener("click",()=>{
+    openCamera("environment");
+});
+
+document.getElementById("stopCameraButton").addEventListener("click",()=>{
+    stopCamera();
+    setStatus("Kamera kapatıldı.","");
+});
+
+document.getElementById("captureButton").addEventListener("click",()=>{
+    if(!cameraStream || !cameraVideo.videoWidth){
+        alert("Kamera görüntüsü henüz hazır değil.");
+        return;
+    }
+
+    cameraCanvas.width=cameraVideo.videoWidth;
+    cameraCanvas.height=cameraVideo.videoHeight;
+
+    const context=cameraCanvas.getContext("2d");
+
+    // Görüntüyü aynalamadan, kameranın gerçek yönüyle yakala.
+    context.drawImage(
+        cameraVideo,
+        0,0,
+        cameraCanvas.width,
+        cameraCanvas.height
+    );
+
+    const capturedImage=new Image();
+
+    capturedImage.onload=()=>{
+        selectedImage=capturedImage;
+        previewImage.src=cameraCanvas.toDataURL("image/jpeg",0.92);
+        previewImage.style.display="block";
+
+        stopCamera();
+        updateAnalyzeButton();
+
+        if(model){
+            setStatus("✓ Fotoğraf çekildi. Analiz başlatılıyor...","ready");
+            analyzeImage();
+        }else{
+            setStatus("Fotoğraf çekildi. Yapay zekâ modelinin yüklenmesi bekleniyor.","");
+        }
+    };
+
+    capturedImage.src=cameraCanvas.toDataURL("image/jpeg",0.92);
+});
+
+analyzeButton.addEventListener("click",analyzeImage);
+
+async function analyzeImage(){
+    if(!model || !selectedImage){
+        alert("Önce modelin yüklenmesini bekle ve bir görsel seç.");
+        return;
+    }
+
+    if(selectedImage===lastAnalyzedImage){
+        const ok=await askConfirm("Bu görsel zaten analiz edildi","Bu görüntü daha önce tespit edildi. Tekrar tespit etmek istediğine emin misin?","Onayla","Vazgeç");
+        if(!ok)return;
+    }
+
+    analyzeButton.disabled=true;
+    analyzeButton.textContent="Analiz ediliyor...";
+
+    try{
+        results.style.display="none";
+
+        const predictions=await model.predict(selectedImage);
+
+        predictions.sort((a,b)=>b.probability-a.probability);
+
+        const bars=document.getElementById("predictionBars");
+        bars.innerHTML="";
+
+        predictions.forEach(item=>{
+            const percentage=item.probability*100;
+
+            const row=document.createElement("div");
+            row.className="prediction";
+
+            const top=document.createElement("div");
+            top.className="prediction-top";
+
+            const name=document.createElement("span");
+            name.textContent=catName(item.className);
+
+            const value=document.createElement("span");
+            value.textContent="%"+percentage.toFixed(1);
+
+            top.appendChild(name);
+            top.appendChild(value);
+
+            const progress=document.createElement("div");
+            progress.className="progress";
+
+            const fill=document.createElement("div");
+            fill.className="progress-fill";
+            fill.style.width=percentage.toFixed(1)+"%";
+
+            progress.appendChild(fill);
+            row.appendChild(top);
+            row.appendChild(progress);
+            bars.appendChild(row);
+        });
+
+        showEnvironmentalInfo(predictions);
+
+        results.style.display="block";
+        setStatus("✓ Analiz tamamlandı!","ready");
+
+        results.scrollIntoView({behavior:"smooth",block:"start"});
+
+    }catch(error){
+        console.error(error);
+        setStatus("Görsel analiz edilirken hata oluştu.","error");
+        alert("Görsel analiz edilemedi. Başka bir görsel deneyebilirsin.");
+    }
+
+    analyzeButton.textContent="🔍 Atıkları Tespit Et";
+    updateAnalyzeButton();
+}
+
+function showEnvironmentalInfo(predictions){
+
+    // Sınıflandırma yüzdelerini normalize et; yuvarlama farkları sonucu etkilemesin.
+    const total = predictions.reduce((sum, item) => sum + item.probability, 0) || 1;
+
+    const normalized = predictions.map(item => ({
+        label: item.className.trim(),
+        key: item.className.trim().toLocaleLowerCase("tr-TR"),
+        probability: item.probability / total
+    })).sort((a,b) => b.probability - a.probability);
+
+    const profiles = {
+
+        plastik: {
+            name:"Plastik",
+            emoji:"🧴",
+            score:90,
+            riskText:"Yutulma, dolanma ve zamanla mikroplastiklere ayrılma nedeniyle önemli risk oluşturabilir.",
+            time:"Plastik şişe için yaklaşık 450 yıl",
+            timeText:"Bu, plastik içecek şişeleri için verilen yaklaşık bir tahmindir. Plastik tamamen yok olmak yerine küçük parçalara ve mikroplastiklere ayrılabilir. Ürün ve deniz koşulları süreyi değiştirir.",
+            timingTitle:"Plastik atıkta tehlike ne zaman başlar?",
+            timingText:"Plastik denize ulaştığı andan itibaren canlılarla karşılaşma ihtimali doğar. Tehlike için parçalanmasını beklemek gerekmez.",
+            steps:[
+                ["Denize ulaştığında","Poşet, şişe ve ambalajlar canlıların yaşam alanlarına karışabilir."],
+                ["Canlıyla karşılaştığında","Plastik yutulabilir veya ip, poşet ve misina benzeri parçalar canlılara dolanabilir."],
+                ["Zamanla","Güneş ve dalgalar plastiği küçük parçalara ayırabilir; mikroplastikler besin ağına karışabilir."]
+            ]
+        },
+
+        metal: {
+            name:"Metal",
+            emoji:"🥫",
+            score:70,
+            riskText:"Keskin kenarlar yaralanmaya; bazı metal türleri ise çevresel kirlenmeye neden olabilir.",
+            time:"Alüminyum kutu için yaklaşık 80–200 yıl",
+            timeText:"Bu aralık alüminyum içecek kutuları için kullanılan yaklaşık tahminlerden biridir. Demir, çelik ve diğer metaller farklı davranır; görüntü metalin türünü kesin belirleyemez.",
+            timingTitle:"Metal atıkta tehlike ne zaman başlar?",
+            timingText:"Tehlike deniz canlılarıyla temas edildiğinde başlayabilir. Paslanma veya aşınma gerçekleşmesini beklemek gerekmez.",
+            steps:[
+                ["Denize ulaştığında","Metal kutular ve parçalar kıyıda veya deniz tabanında birikebilir."],
+                ["Temas gerçekleştiğinde","Keskin kenarlar balıkları, kaplumbağaları ve diğer canlıları yaralayabilir."],
+                ["Zamanla","Metal türüne ve koşullara bağlı olarak paslanma ve aşınma görülebilir."]
+            ]
+        },
+
+        cam: {
+            name:"Cam",
+            emoji:"🍾",
+            score:65,
+            riskText:"Özellikle kırılmış camın keskin parçaları fiziksel yaralanmaya neden olabilir.",
+            time:"Kesin bir parçalanma süresi verilemiyor",
+            timeText:"Camın deniz ortamında tamamen ortadan kalkması için güvenilir, tek bir süre yoktur. Cam parçaları çevrede çok uzun süre kalabilir.",
+            timingTitle:"Cam atıkta tehlike ne zaman başlar?",
+            timingText:"Cam denize karıştığında, özellikle kırılmışsa tehlike hemen başlayabilir. Aşınmasını veya parçalanmasını beklemek gerekmez.",
+            steps:[
+                ["Denize ulaştığında","Cam şişe ve parçaları kıyıda veya deniz tabanında birikebilir."],
+                ["Kırılma ve temas anında","Keskin parçalar canlıların derisini, yüzgeçlerini veya diğer dokularını yaralayabilir."],
+                ["Uzun süre boyunca","Cam parçaları çok uzun süre çevrede kalabileceği için eski atıklar da risk oluşturabilir."]
+            ]
+        },
+
+        diger: {
+            name:"Diğer",
+            emoji:"📦",
+            score:40,
+            riskText:"Kâğıt ve karton parçaları yutulabilir veya yaşam alanlarında atık birikimine neden olabilir. Diğer sınıfı farklı malzemeler de içerebilir.",
+            time:"Kâğıt: haftalar; karton: haftalar–aylar",
+            timeText:"Bunlar yaklaşık aralıklardır. Kalınlık, kaplama ve deniz koşulları süreyi değiştirir. Plastik kaplı veya işlem görmüş ürünler daha uzun süre kalabilir. Bu tahmin yalnızca kâğıt/karton varsayımı içindir.",
+            timingTitle:"Diğer atıkta tehlike ne zaman başlar?",
+            timingText:"Kâğıt ve karton denize ulaştığında çevreye karışır. Islanıp parçalanmaları zaman alsa da canlılarla karşılaşma veya yutulma ihtimali daha erken başlayabilir.",
+            steps:[
+                ["Denize ulaştığında","Kâğıt ve karton ambalajlar su yüzeyinde veya kıyıda birikebilir."],
+                ["Canlılarla karşılaştığında","Küçük parçalar yiyecek sanılabilir; büyük parçalar yaşam alanlarını kirletebilir."],
+                ["Islanıp parçalandığında","Kâğıt ve karton suyu emerek yumuşar. Kaplamalı ürünler daha uzun süre kalabilir."]
+            ]
+        }
+    };
+
+    function getProfile(key){
+        if(key.includes("plastik")) return profiles.plastik;
+        if(key.includes("metal")) return profiles.metal;
+        if(key.includes("cam")) return profiles.cam;
+        return profiles.diger;
+    }
+
+    const ranked = normalized.map(item => ({
+        ...item,
+        profile:getProfile(item.key)
+    }));
+
+    const dominant = ranked[0];
+
+    // %5 ve üzerindeki sınıflar ayrı ayrı açıklanır.
+    const relevant = ranked.filter(item => item.probability >= 0.05);
+
+    if(!relevant.length){
+        relevant.push(dominant);
+    }
+
+    // Risk puanı, her kategorinin puanının model yüzdesiyle ağırlıklandırılmasıdır.
+    const weightedScore = Math.round(
+        ranked.reduce((sum,item)=>sum + item.probability*item.profile.score,0)
+    );
+
+    let overallRisk;
+    let overallClass;
+
+    if(weightedScore >= 70){
+        overallRisk="Yüksek";
+        overallClass="high";
+    }else if(weightedScore >= 45){
+        overallRisk="Orta";
+        overallClass="medium";
+    }else{
+        overallRisk="Düşük-Orta";
+        overallClass="unknown";
+    }
+
+    // Ana tahmin
+    document.getElementById("mainPrediction").textContent=dominant.profile.name;
+
+    document.getElementById("mainConfidence").textContent=
+        "En yüksek tahmin: %"+
+        (dominant.probability*100).toFixed(1)+
+        " · Diğer olasılıklar da aşağıda değerlendirilmiştir.";
+
+    // Ağırlıklı risk puanı
+    document.getElementById("riskScore").textContent=weightedScore+"/100";
+
+    document.getElementById("riskScoreFill").style.width=
+        weightedScore+"%";
+
+    document.getElementById("riskScoreCaption").textContent=
+        "Risk puanı, tüm sınıfların tahmin yüzdeleri ile kategoriye ait eğitsel puanların ağırlıklı ortalamasıdır. Bu değer gerçek zarar olasılığı veya bilimsel olarak ölçülmüş bir risk oranı değildir.";
+
+    // Genel risk seviyesi
+    const riskElement=document.getElementById("riskLevel");
+
+    riskElement.textContent=overallRisk;
+    riskElement.className="risk-level "+overallClass;
+
+    lastAnalyzedImage=selectedImage;
+    latestResult={
+        main:dominant.profile.name,mainProb:dominant.probability,
+        score:weightedScore,level:overallRisk,photo:selectedImage,damage:assessDamage(selectedImage),
+        ranked:ranked.map(r=>({name:r.profile.name,p:r.probability})),
+        relevant:relevant.map(r=>({name:r.profile.name,p:r.probability,time:r.profile.time,timeText:r.profile.timeText,timingText:r.profile.timingText}))
+    };
+    recordAnalysis(latestResult);
+    showBinGuide(dominant.profile.name);
+    showConfidence(latestResult);
+    showWhy(latestResult);
+    showCondition(latestResult);
+
+    document.getElementById("riskText").textContent=
+        "En yüksek olasılık "+dominant.profile.name+
+        " kategorisinde. Diğer olası kategorilerin etkisi de genel risk puanına katıldı. "+
+        relevant.map(item=>
+            item.profile.name+
+            " (%"+(item.probability*100).toFixed(1)+"): "+
+            item.profile.riskText
+        ).join(" ");
+
+    // Parçalanma süreleri ortalanmaz; her kategori ayrı gösterilir.
+    document.getElementById("timeLevel").textContent=
+        "Olası kategorilere göre ayrı süreler";
+
+    const decomposition=document.getElementById("decompositionText");
+    decomposition.innerHTML="";
+
+    relevant.forEach(item=>{
+
+        const block=document.createElement("div");
+        block.className="mixed-item";
+
+        const title=document.createElement("h4");
+        title.textContent=
+            item.profile.emoji+" "+
+            item.profile.name+
+            " · %"+(item.probability*100).toFixed(1);
+
+        const time=document.createElement("p");
+        time.textContent=
+            item.profile.time+". "+item.profile.timeText;
+
+        block.append(title,time);
+        decomposition.appendChild(block);
+    });
+
+    const timeNote=document.createElement("p");
+    timeNote.className="mixed-intro";
+    timeNote.textContent=
+        "Süreler birbiriyle ortalanmamıştır; çünkü plastik, cam, metal ve kâğıt/kartonun denizdeki davranışı farklıdır. Tahminler malzeme ve çevre koşullarına göre değişir.";
+
+    decomposition.appendChild(timeNote);
+
+    // Her olası kategori için tehlikenin başlangıcı ayrı gösterilir.
+    const timingPanel=document.getElementById("riskTimingPanel");
+    timingPanel.innerHTML="";
+
+    const timingHeading=document.createElement("h3");
+    timingHeading.textContent=
+        "⏱️ Olası atık türlerine göre tehlike ne zaman başlar?";
+
+    timingPanel.appendChild(timingHeading);
+
+    const intro=document.createElement("p");
+    intro.className="mixed-intro";
+    intro.textContent=
+        "Aşağıdaki açıklamalar, modelin bulduğu anlamlı olasılıkların her biri için ayrı hazırlanmıştır. Birden fazla kategori yakın sonuç verdiyse tek bir malzeme varmış gibi kesin konuşulmaz.";
+
+    timingPanel.appendChild(intro);
+
+    relevant.forEach(item=>{
+
+        const block=document.createElement("div");
+        block.className="mixed-item";
+
+        const heading=document.createElement("h4");
+        heading.textContent=
+            item.profile.emoji+" "+
+            item.profile.timingTitle+
+            " · %"+(item.probability*100).toFixed(1);
+
+        const paragraph=document.createElement("p");
+        paragraph.textContent=item.profile.timingText;
+
+        block.append(heading,paragraph);
+
+        const timeline=document.createElement("div");
+        timeline.className="risk-timeline";
+
+        item.profile.steps.forEach(step=>{
+
+            const stepBox=document.createElement("div");
+            stepBox.className="risk-step";
+
+            const strong=document.createElement("strong");
+            strong.textContent=step[0];
+
+            const span=document.createElement("span");
+            span.textContent=step[1];
+
+            stepBox.append(strong,span);
+            timeline.appendChild(stepBox);
+        });
+
+        block.appendChild(timeline);
+        timingPanel.appendChild(block);
+    });
+
+    document.getElementById("resultNote").textContent=
+        "Önemli: BlueScan görüntüdeki şekle göre sınıflandırma yapar; malzemeyi kimyasal olarak doğrulamaz. ‘Diğer’ sınıfı kâğıt/karton dışında maddeler içerebilir. Bu nedenle bu sınıfa ait süre ve risk açıklamaları yalnızca kâğıt/karton varsayımıdır. Model yüzdeleri gerçek dünyadaki kesin malzeme olasılığı olarak yorumlanmamalıdır.";
+}
+
+document.getElementById("resetButton").addEventListener("click",()=>{
+    stopCamera();
+
+    selectedImage=null;
+    fileInput.value="";
+    previewImage.src="";
+    previewImage.style.display="none";
+
+    showEmptyMessage();
+
+    results.style.display="none";
+    updateAnalyzeButton();
+
+    setStatus(
+        model ? "✓ Yapay zekâ hazır! Yeni bir görsel seçebilirsin." : "Yapay zekâ modeli yükleniyor...",
+        model ? "ready" : ""
+    );
+});
+
+/* ===== Açık / koyu mod ===== */
+const modeButton=document.getElementById("modeButton");
+function applyMode(dark){document.body.classList.toggle("dark",dark);modeButton.textContent=dark?"☀️":"🌙";}
+let savedMode=null;try{savedMode=localStorage.getItem("bluescan-mode");}catch(e){}
+applyMode(savedMode?savedMode==="dark":(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches));
+modeButton.addEventListener("click",()=>{
+    const d=!document.body.classList.contains("dark");applyMode(d);
+    try{localStorage.setItem("bluescan-mode",d?"dark":"light");}catch(e){}
+});
+
+/* ===== Menü: başlık yüksekliği ve Ana Sayfa ===== */
+function setHeaderHeight(){document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px");}
+setHeaderHeight();addEventListener("resize",setHeaderHeight);addEventListener("load",setHeaderHeight);
+document.querySelector('nav a[href="#anasayfa"]').addEventListener("click",e=>{
+    e.preventDefault();window.scrollTo({top:0,behavior:"smooth"});
+});
+
+/* ===== Kullanıcı geçmişi ve cihaz istatistikleri (localStorage) ===== */
+const STATS_KEY="bluescan-stats",USER_KEY="bluescan-user";
+let latestResult=null;
+function loadJSON(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch(e){return f;}}
+function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}
+function emptyStats(){return{users:0,analyses:0,riskSum:0,classes:{},levels:{}};}
+let stats=loadJSON(STATS_KEY,null)||emptyStats();
+let userHistory=loadJSON(USER_KEY,[]);
+function el(t,cls,txt){const e=document.createElement(t);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;}
+function makeThumb(img,max){
+    try{
+        const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+        const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+        return c.toDataURL("image/jpeg",.85);
+    }catch(e){return "";}
+}
+function recordAnalysis(res){
+    if(!userHistory.length) stats.users++;
+    stats.analyses++;stats.riskSum+=res.score;
+    stats.classes[res.main]=(stats.classes[res.main]||0)+1;
+    stats.levels[res.level]=(stats.levels[res.level]||0)+1;
+    saveJSON(STATS_KEY,stats);
+    userHistory.unshift({date:new Date().toLocaleString("tr-TR"),main:res.main,prob:res.mainProb,score:res.score,level:res.level,ranked:res.ranked,relevant:res.relevant,damage:res.damage,thumb:makeThumb(res.photo,1000)});
+    userHistory=userHistory.slice(0,10);
+    if(!saveJSON(USER_KEY,userHistory)){userHistory.forEach((h,i)=>{if(i)h.thumb="";});saveJSON(USER_KEY,userHistory);}
+    renderDevicePanel();
+}
+function renderDevicePanel(){
+    const row=document.getElementById("statRow");row.innerHTML="";
+    const top=Object.entries(stats.classes).sort((a,b)=>b[1]-a[1])[0];
+    [[stats.users,"Kullanıcı"],[stats.analyses,"Toplam analiz"],[stats.analyses?(stats.riskSum/stats.analyses).toFixed(1)+"/100":"-","Ortalama risk"],[top?top[0].split(":")[0]:"-","En sık tespit"]]
+    .forEach(([v,l])=>{const b=el("div","stat-box");b.append(el("b","",String(v)),el("span","",l));row.append(b);});
+    const list=document.getElementById("historyList");list.innerHTML="";
+    list.append(el("h4","","Bu kullanıcının analizleri"));
+    if(!userHistory.length){list.append(el("p","privacy-note","Bu kullanıcı henüz analiz yapmadı."));return;}
+    userHistory.forEach(h=>{
+        const it=el("div","hist-item");
+        if(h.thumb){const im=el("img");im.src=h.thumb;im.alt="Analiz görseli";it.append(im);}
+        const d=el("div");
+        d.append(el("strong","",h.main+" · %"+(h.prob*100).toFixed(1)),el("br"),el("small","","Risk: "+h.score+"/100 · "+h.level+" · "+h.date));
+        it.append(d);list.append(it);
+    });
+}
+document.getElementById("resetStatsButton").addEventListener("click",()=>{
+    if(!confirm("Bu kullanıcının fotoğrafları ve analiz geçmişi ile cihazın tüm istatistikleri kalıcı olarak silinecek. Devam edilsin mi?")) return;
+    stats=emptyStats();userHistory=[];latestResult=null;
+    try{localStorage.removeItem(STATS_KEY);localStorage.removeItem(USER_KEY);}catch(e){}
+    document.getElementById("resetButton").click();renderDevicePanel();
+});
+renderDevicePanel();
+
+/* ===== PDF raporu (vektör metin, gömülü font) ===== */
+const FONT_REG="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";
+const FONT_BOLD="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BboAXAVtAFgDewAnBboAXAWyAKwCvgCsAr7/vAVSAKwCvgCsCFYAqgWyAKwFfwBYBboArAW6AFwD8gCsBMMAagPTABsFsgCgBTcAHwdkAEgFKQAfBTcAGQSoAFwFsgEAAuwBBAWyAQAGtADZAskAAAOmAR8FkQCuBZEAfQUXAEoFkQAZAuwBBAQAAA4EAADFCAABGwSDAJ4FKwCeBrQA2QNSAG8IAAEbBAAAxQQAALIGtADZA4EAbQOBAFoEAAFtBeMArgUXAIEDCgDRBAABBgOBAHsEgwB1BSsAwQhIAGQISABkCEgAaASkAI0GMQAKBjEACgYxAAoGMQAKBjEACgYxAAoIrgAABd8AZgV3ALwFdwC8BXcAvAV3ALwC+gAWAvoAvAL6AAMC+gBBBrQAIQayALwGzQBmBs0AZgbNAGYGzQBmBs0AZga0AQAGzQAtBn8AvAZ/ALwGfwC8Bn8AvAXL/+wF5wC8BcEArAVmAFgFZgBYBWYAWAVmAFgFZgBYBWYAWAhiAFgEvgBYBW0AWAVtAFgFbQBYBW0AWAK+/9UCvgCsAr7/5QK+ACMFfwBYBbIArAV/AFgFfwBYBX8AWAV/AFgFfwBYBrQA2QV/AE4FsgCgBbIAoAWyAKAFsgCgBTcAGQW6AKwFNwAZBjEACgVmAFgGMQAKBWYAWAYxAAoFZgBYBd8AZgS+AFgF3wBmBL4AWAXfAGYEvgBYBd8AZgS+AFgGpAC8BboAXAa0ACEFugBcBXcAvAVtAFgFdwC8BW0AWAV3ALwFbQBYBXcAvAVtAFgFdwC8BW0AWAaRAGYFugBcBpEAZgW6AFwGkQBmBboAXAaRAGYFugBcBrIAvAWy/+0HygC8BlIApgL6ACACvgADAvoAQQK+ACQC+gAsAr4ADwL6ALwCvgCsAvoAvAK+AKwF9AC8BXwArAL6/40Cvv+8BjMAvAVSAKwFUgCsBRkAvAK+AKwFGQC8Ar4AkQUZALwD1gCsBRkAvAR0AKwFI/+kAvj/2wayALwFsgCsBrIAvAWyAKwGsgC8BbIArAfdAGkGsgCsBbIArAbNAGYFfwBYBs0AZgV/AFgGzQBmBX8AWAlWAGYIwQBYBikAvAPyAKwGKQC8A/IAkQYpALwD8gCsBcMAkwTDAGoFwwCTBMMAagXDAJMEwwBqBcMAkwTDAGoFdQAKA9MAGwV1AAoD0wAbBXUACgPTABsGfwC8BbIAoAZ/ALwFsgCgBn8AvAWyAKAGfwC8BbIAoAZ/ALwFsgCgBn8AvAWyAKAI0wA9B2QASAXL/+wFNwAZBcv/7AXNAFwEqABcBc0AXASoAFwFzQBcBKgAXAN7ACcCvv+8AwoAgQQAAIcEAACHBAAAsAQAAOMEAAFWBAAApAQAAMEAAP1LAAD8hQAA/dQAAP1iBAAAbggAAG4DCgDTAwoAgQMKAJMDCgCBBUIA0wVCALwFHQEnCAAAogFW/mgDgQA4AAD9bfzF/W38pPyy/If8h/yw/Xf8oAAAAAEAAAdt/h0AABAh93L5Mg/NAAEAAAAAAAAAAAAAAAAAAAFaAAEElQK8AAUAAAUzBZkAAAEeBTMFmQAAA9cAZgISAAACCwgDAwYEAgIEgAAABwAAAAAAAAAAAAAAAFBmRWQAIAAgICYGFP4UAZoHbQHjAAAAkwAAAAAAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQASAAAAA4ACAACAAYAfgF/IBQgHSAiICb//wAAACAAoCATIBggIiAm////4f/A4TrhN+Ez4TAAAQAAAAAAAAAAAAAAAAAAAAAABwBaAAMAAQQJAAABMAAAAAMAAQQJAAEAFgEwAAMAAQQJAAIACAFGAAMAAQQJAAMAIAFOAAMAAQQJAAQAIAFOAAMAAQQJAAUAGAFuAAMAAQQJAAYAHgGGAEMAbwBwAHkAcgBpAGcAaAB0ACAAKABjACkAIAAyADAAMAAzACAAYgB5ACAAQgBpAHQAcwB0AHIAZQBhAG0ALAAgAEkAbgBjAC4AIABBAGwAbAAgAFIAaQBnAGgAdABzACAAUgBlAHMAZQByAHYAZQBkAC4ACgBDAG8AcAB5AHIAaQBnAGgAdAAgACgAYwApACAAMgAwADAANgAgAGIAeQAgAFQAYQB2AG0AagBvAG4AZwAgAEIAYQBoAC4AIABBAGwAbAAgAFIAaQBnAGgAdABzACAAUgBlAHMAZQByAHYAZQBkAC4ACgBEAGUAagBhAFYAdQAgAGMAaABhAG4AZwBlAHMAIABhAHIAZQAgAGkAbgAgAHAAdQBiAGwAaQBjACAAZABvAG0AYQBpAG4ACgBEAGUAagBhAFYAdQAgAFMAYQBuAHMAQgBvAGwAZABEAGUAagBhAFYAdQAgAFMAYQBuAHMAIABCAG8AbABkAFYAZQByAHMAaQBvAG4AIAAyAC4AMwA3AEQAZQBqAGEAVgB1AFMAYQBuAHMALQBCAG8AbABkAAAAAwAAAAAAAP/YAFoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIACAAC//8AAwABAAAADAAAAAAAAAACAAIAAQE/AAEBTQFWAAEAAQAAAAoAHAAeAAFERkxUAAgABAAAAAD//wAAAAAAAAABAAAACgCSAJQAFERGTFQAemFyYWIAhGFybW4AhGJyYWkAhGNhbnMAhGNoZXIAhGN5cmwAhGdlb3IAhGdyZWsAhGhhbmkAhGhlYnIAhGthbmEAhGxhbyAAhGxhdG4AhG1hdGgAhG5rbyAAhG9nYW0AhHJ1bnIAhHRmbmcAhHRoYWkAhAAEAAAAAP//AAAAAAAAAAAAAAAA";
+function levelColor(l){return l==="Yüksek"?"#d94b42":l==="Orta"?"#c18422":"#2a9d8f";}
+function classColor(n){n=n.toLowerCase();return n.startsWith("plastik")?"#087e9b":n.startsWith("metal")?"#6c7a89":n.startsWith("cam")?"#0a9e78":"#c18422";}
+function loadImg(src){return new Promise(res=>{if(!src)return res(null);const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;});}
+function hexRgb(h){return [1,3,5].map(i=>parseInt(h.substr(i,2),16));}
+function binKeyOf(name){const n=name.toLowerCase();return n.startsWith("plastik")?"plastik":n.startsWith("metal")?"metal":n.startsWith("cam")?"cam":"diger";}
+async function generatePdf(){
+    if(!userHistory.length){alert("Önce en az bir analiz yapmalısın.");return;}
+    const list=userHistory.slice().reverse();
+    const imgs=await Promise.all(list.map(h=>loadImg(h.thumb)));
+    const d=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true});
+    d.addFileToVFS("DV-R.ttf",FONT_REG);d.addFont("DV-R.ttf","DV","normal");
+    d.addFileToVFS("DV-B.ttf",FONT_BOLD);d.addFont("DV-B.ttf","DV","bold");
+    const M=16,CW=178,PH=297;let y=0;
+    const fill=c=>d.setFillColor(...hexRgb(c)),ink=c=>d.setTextColor(...hexRgb(c)),line=c=>d.setDrawColor(...hexRgb(c));
+    const font=(s,b)=>{d.setFont("DV",b?"bold":"normal");d.setFontSize(s);};
+    function header(first){
+        fill("#063b59");d.rect(0,0,210,first?36:18,"F");fill("#53e1d2");d.rect(0,first?36:18,210,1.2,"F");ink("#ffffff");
+        if(first){font(27,1);d.text("BlueScan",M,17);font(11,0);d.text("Yapay Zekâ Destekli Atık Analiz Raporu",M,27);d.text(new Date().toLocaleString("tr-TR"),210-M,27,{align:"right"});y=48;}
+        else{font(13,1);d.text("BlueScan",M,12);y=30;}
+    }
+    function ensure(h){if(y+h>PH-18){d.addPage();header(false);}}
+    function bar(x,yy,w,frac,color){
+        fill("#e5eef1");d.roundedRect(x,yy,w,3.4,1.7,1.7,"F");
+        if(frac>0){fill(color);d.roundedRect(x,yy,Math.max(w*Math.min(frac,1),3.4),3.4,1.7,1.7,"F");}
+    }
+    function heading(t,size){font(size||11,1);ink("#07516d");d.text(t,M,y);}
+    function barRows(x,items,max,labelW){
+        items.forEach(it=>{
+            font(9.5,0);ink("#2c4a58");d.text(it.label,x,y);
+            bar(x+labelW,y-2.8,100,max?it.value/max:0,it.color);
+            font(9.5,1);ink("#07516d");d.text(it.text,x+labelW+106,y);
+            y+=7;
+        });
+    }
+    header(true);
+
+    list.forEach((h,i)=>{
+        font(9,0);
+        const rel=(h.relevant||[]).map(r=>({r,lines:d.splitTextToSize(r.time+". "+r.timingText,CW-12)}));
+        const n=(h.ranked||[]).length;
+        let cur=82+7*n-2;
+        if(rel.length){cur+=6+6;rel.forEach(o=>{cur+=5+o.lines.length*4.2+3;});}
+        const bgd=BIN_GUIDE[binKeyOf(h.main)];
+        font(9.5,0);const bTxt=d.splitTextToSize(bgd.text,CW-12);
+        const bTips=bgd.tips.map(t=>d.splitTextToSize("• "+t,CW-18));
+        font(8,0);const bNote=d.splitTextToSize("Renkler Sıfır Atık uygulamasına göre genel bir yönlendirmedir; belediyene göre değişebilir.",CW-12);
+        cur+=6+3+13+bTxt.length*4.4+1+bTips.reduce((s,t)=>s+t.length*4.4+1.5,0)+bNote.length*3.6+3;
+        const H=cur+4;
+        if(i>0){d.addPage();header(false);}
+        const y0=y;
+        fill("#f6fafb");line("#cfe4ea");d.setLineWidth(0.3);d.roundedRect(M,y0,CW,H,3,3,"FD");
+        font(13,1);ink("#07516d");d.text("Analiz "+(i+1),M+6,y0+9);
+        font(9,0);ink("#7d929a");d.text(h.date,M+CW-6,y0+9,{align:"right"});
+        fill("#eaf3f6");line("#cfe4ea");d.roundedRect(M+6,y0+14,64,48,2,2,"FD");
+        const im=imgs[i];
+        if(im){const s=Math.min(60/im.naturalWidth,44/im.naturalHeight),iw=im.naturalWidth*s,ih=im.naturalHeight*s;d.addImage(list[i].thumb,"JPEG",M+6+(64-iw)/2,y0+14+(48-ih)/2,iw,ih);}
+        else{font(8.5,0);ink("#7d929a");d.text("Görsel kaydedilemedi",M+38,y0+39,{align:"center"});}
+        const rx=M+78,col=levelColor(h.level);
+        font(8.5,0);ink("#607b87");d.text("Tespit edilen atık kategorisi",rx,y0+20);
+        let fs=20;font(fs,1);while(d.getTextWidth(h.main)>CW-84&&fs>10){fs--;font(fs,1);}
+        ink(classColor(h.main));d.text(h.main,rx,y0+31);
+        font(10,0);ink("#44606c");d.text("Model güveni: %"+(h.prob*100).toFixed(1),rx,y0+38);
+        font(12,1);ink(col);d.text("Risk düzeyi: "+h.level,rx,y0+49);
+        bar(rx,y0+52,94,h.score/100,col);
+        font(9,0);ink("#607b87");d.text("Çevresel risk puanı: "+h.score+" / 100",rx,y0+61);
+        y=y0+74;heading("Sınıflandırma yüzdeleri",10.5);y=y0+82;
+        const bx=M+6;
+        (h.ranked||[]).forEach(r=>{
+            font(9.5,0);ink("#2c4a58");d.text(r.name.split(":")[0],bx,y);
+            bar(bx+30,y-2.8,100,r.p,classColor(r.name));
+            font(9.5,1);ink("#07516d");d.text("%"+(r.p*100).toFixed(1),bx+136,y);y+=7;
+        });
+        if(rel.length){
+            y+=4;font(10.5,1);ink("#07516d");d.text("Denizde kalma süresi ve tehlike",bx,y);y+=6;
+            rel.forEach(o=>{
+                font(9.5,1);ink(classColor(o.r.name));d.text(o.r.name+" · %"+(o.r.p*100).toFixed(1),bx,y+1);y+=5;
+                font(9,0);ink("#44606c");d.text(o.lines,bx,y+1);y+=o.lines.length*4.2+3;
+            });
+        }
+        y+=6;font(10.5,1);ink("#07516d");d.text("Bu atığı nereye atmalıyım?",bx,y);y+=3;
+        font(9.5,1);const chw=d.getTextWidth(bgd.chip)+10;fill(bgd.color);d.roundedRect(bx,y,chw,7,3.5,3.5,"F");ink("#ffffff");d.text(bgd.chip,bx+5,y+4.9);y+=13;
+        font(9.5,0);ink("#44606c");d.text(bTxt,bx,y);y+=bTxt.length*4.4+1;
+        bTips.forEach(t=>{d.text(t,bx+2,y);y+=t.length*4.4+1.5;});
+        font(8,0);ink("#7d929a");d.text(bNote,bx,y+1);
+        y=y0+H+7;
+    });
+
+    // Genel istatistikler
+    const S=stats,avg=S.analyses?(S.riskSum/S.analyses).toFixed(1):"0",t1=Object.entries(S.classes).sort((a,b)=>b[1]-a[1])[0];
+    d.addPage();header(false);
+    heading("Cihaz Genel İstatistikleri (Anonim)",14);fill("#53e1d2");d.rect(M,y+2.5,18,1,"F");y+=11;
+    font(9,0);ink("#607b87");d.text("Bu cihazda yapılan analizlerin kişisel veri içermeyen özeti.",M,y);y+=7;
+    [["Kullanıcı sayısı",S.users],["Toplam analiz",S.analyses],["Ortalama risk",avg+"/100"],["En sık tespit",t1?t1[0].split(":")[0]:"-"]].forEach((v,i)=>{
+        const bx=M+i*(41.5+4);fill("#eaf7f7");line("#c9e8e7");d.roundedRect(bx,y,41.5,22,3,3,"FD");
+        font(15,1);ink("#07516d");d.text(String(v[1]),bx+20.75,y+11,{align:"center"});
+        font(8.5,0);ink("#607b87");d.text(v[0],bx+20.75,y+18,{align:"center"});
+    });
+    y+=32;
+    [["Kategori dağılımı",Object.entries(S.classes),classColor],["Risk düzeyi dağılımı",Object.entries(S.levels),levelColor]].forEach(([t,en,fn])=>{
+        ensure(14+Math.max(en.length,1)*7);
+        heading(t,10.5);y+=8;
+        if(en.length)barRows(M,en.map(([k,v])=>({label:k.split(":")[0],value:v,text:v+" (%"+(v/S.analyses*100).toFixed(0)+")",color:fn(k)})),S.analyses,30);
+        else{font(9.5,0);ink("#607b87");d.text("Henüz veri yok.",M,y);y+=7;}
+        y+=5;
+    });
+    font(8.5,0);ink("#7d929a");
+    const note=d.splitTextToSize("Not: BlueScan fotoğraftaki görünüme göre tahmin yapar; malzemeyi laboratuvar gibi doğrulamaz. Risk puanı eğitim amaçlı bir karşılaştırmadır, ölçülmüş zarar olasılığı değildir. Süreler malzeme ve çevre koşullarına göre değişir. Kaynaklar: NOAA, UNEP, EEA, IUCN.",CW);
+    ensure(note.length*4+4);d.text(note,M,y);
+
+    const total=d.getNumberOfPages();
+    for(let i=1;i<=total;i++){
+        d.setPage(i);font(8,0);ink("#8aa0a9");
+        d.text("BlueScan | Eğitim ve farkındalık amaçlı rapor",M,PH-9);
+        d.text("Sayfa "+i+" / "+total,210-M,PH-9,{align:"right"});
+    }
+    d.save("BlueScan_Analiz_Raporu.pdf");
+}
+document.getElementById("pdfButton").addEventListener("click",()=>{
+    generatePdf().catch(e=>{console.error(e);alert("PDF oluşturulamadı. Sayfayı yenileyip tekrar dene.");});
+});
+
+/* ===== Geri dönüşüm rehberi ===== */
+const BIN_GUIDE={
+    plastik:{chip:"Sarı kutu",color:"#d99a00",text:"Plastik atıklar genellikle sarı geri dönüşüm kutusuna atılır.",tips:["İçindeki sıvıyı boşalt ve ezerek hacmini küçült.","Yemek artığı bulaşmış ambalajları mümkünse durula."]},
+    metal:{chip:"Gri kutu",color:"#6f7c89",text:"Metal atıklar genellikle gri kutuya atılır; bazı belediyelerde plastikle aynı kutuya konabilir.",tips:["Kutuyu boşaltıp ezerek yer kazan.","Keskin kenarlı parçaları dikkatle, sararak at."]},
+    cam:{chip:"Yeşil kutu",color:"#2e9a5b",text:"Cam atıklar genellikle yeşil cam kumbarasına atılır.",tips:["Şişe ve kavanozları boşaltıp kapağını ayır.","Kırık camı kâğıda sararak at, elini kesmemeye dikkat et."]},
+    diger:{chip:"Mavi kutu",color:"#2f7fd1",text:"Kâğıt ve karton atıklar genellikle mavi kutuya atılır.",tips:["Yağlı veya ıslak kâğıt geri dönüşüme uygun olmayabilir.","Kartonları katlayıp düzleştirerek at."]}
+};
+function showBinGuide(name){
+    const n=name.toLowerCase();
+    const g=BIN_GUIDE[n.startsWith("plastik")?"plastik":n.startsWith("metal")?"metal":n.startsWith("cam")?"cam":"diger"];
+    const chip=document.getElementById("binChip");chip.textContent=g.chip;chip.style.background=g.color;
+    document.getElementById("binText").textContent=g.text;
+    const ul=document.getElementById("binTips");ul.innerHTML="";
+    g.tips.forEach(t=>ul.append(el("li","",t)));
+    document.getElementById("binPanel").hidden=false;
+}
+
+/* ===== Bilgi testi (kategorili) ===== */
+const QUIZ_CATS=[
+ {k:"plastik",name:"Plastik",emoji:"🧴",qs:[
+  {q:"Bir plastik şişenin denizde yaklaşık kaç yılda parçalandığı tahmin edilir?",o:["Yaklaşık 450 yıl","Yaklaşık 5 yıl","Yaklaşık 45 yıl","Yaklaşık 4.500 yıl"],e:"Plastik şişe için yaklaşık 450 yıllık bir tahmin kullanılır. Üstelik tamamen yok olmak yerine küçük parçalara ayrılır."},
+  {q:"Denizdeki plastik atıklar zamanla neye dönüşebilir?",o:["Mikroplastik parçalara","Toprağa","Mercanlara","Tuza"],e:"Plastikler küçük parçalara ayrılarak mikroplastiklere dönüşebilir ve besin ağına girebilir."},
+  {q:"Plastik poşetler deniz kaplumbağaları için neden tehlikelidir?",o:["Denizanası sanılıp yutulabilirler","Kabuğu sertleştirirler","Suyu tatlılaştırırlar","Kaplumbağalar için besin kaynağıdır"],e:"Suda süzülen poşetler denizanasına benzeyebilir; yutulan plastik canlıya zarar verebilir."},
+  {q:"Sıfır Atık uygulamasında plastik atıklar genellikle hangi renk kutuya atılır?",o:["Sarı","Mavi","Yeşil","Kahverengi"],e:"Plastikler genellikle sarı kutuya atılır. Mavi kâğıt, yeşil ise cam içindir."},
+  {q:"Plastik bir şişeyi geri dönüşüm kutusuna atmadan önce ne yapmak doğrudur?",o:["İçindekini boşaltıp ezmek","İçine toprak doldurmak","Yakmak","Kıyıya bırakmak"],e:"Boşaltıp ezmek hacmi küçültür ve geri dönüşümü kolaylaştırır."}
+ ]},
+ {k:"cam",name:"Cam",emoji:"🍾",qs:[
+  {q:"Camın denizde tamamen yok olma süresi için hangisi doğrudur?",o:["Tek bir güvenilir süre yoktur; çok uzun süre kalabilir","Birkaç günde yok olur","Bir haftada erir","Bir ayda tamamen kaybolur"],e:"Cam parçaları çevrede çok uzun süre kalabilir ve tek bir süre vermek doğru olmaz."},
+  {q:"Cam atıklar genellikle hangi renk kutuya atılır?",o:["Yeşil","Sarı","Mavi","Gri"],e:"Cam atıklar genellikle yeşil cam kumbarasına atılır."},
+  {q:"Cam geri dönüşümü için hangisi doğrudur?",o:["Kalitesini kaybetmeden tekrar tekrar geri dönüştürülebilir","Yalnızca bir kez geri dönüştürülebilir","Hiç geri dönüştürülemez","Her seferinde yarı yarıya zayıflar"],e:"Cam kalitesi bozulmadan tekrar tekrar geri dönüştürülebilir; bu da onu değerli kılar."},
+  {q:"Kırık cam parçalarını atarken ne yapmalısın?",o:["Kâğıda sarıp dikkatle atmalısın","Çıplak elle toplamalısın","Kıyıya gömmelisin","Denize atmalısın"],e:"Sarmak hem seni hem temizlik görevlilerini kesilmeye karşı korur."},
+  {q:"Cam atıklar kıyıda neden tehlikelidir?",o:["Kırık parçalar insanları ve canlıları yaralayabilir","Suyu tuzlaştırırlar","Balıkları ısıtırlar","Kumu eritirler"],e:"Keskin cam parçaları insanlar ve kıyıdaki canlılar için yaralanma riski oluşturur."}
+ ]},
+ {k:"metal",name:"Metal",emoji:"🥫",qs:[
+  {q:"Alüminyum bir içecek kutusunun denizde yaklaşık ne kadar kaldığı tahmin edilir?",o:["Yaklaşık 80–200 yıl","Birkaç hafta","Yaklaşık 1 yıl","Yaklaşık 5 yıl"],e:"Alüminyum kutular için yaklaşık 80–200 yıl denir; ürüne ve deniz koşullarına göre değişir."},
+  {q:"Sıfır Atık uygulamasında metal atıklar genellikle hangi renk kutuya atılır?",o:["Gri","Mavi","Yeşil","Kahverengi"],e:"Metaller genellikle gri kutuya atılır; bazı belediyelerde plastikle aynı kutu kullanılabilir."},
+  {q:"Alüminyumu geri dönüştürmenin önemli bir faydası nedir?",o:["Ham maddeden üretime göre çok daha az enerji gerekir","Alüminyumu tamamen yok eder","Denizi tuzlandırır","Kutuları ağırlaştırır"],e:"Geri dönüştürülmüş alüminyumdan üretim, ham maddeden üretime göre çok daha az enerji harcar."},
+  {q:"Metal atıklar denizde canlılar için neden risklidir?",o:["Keskin kenarlarıyla yaralayabilirler","Suyu tatlılaştırırlar","Mercanlara besin olurlar","Işığı artırırlar"],e:"Keskin kenarlı metal parçalar canlıları yaralayabilir."},
+  {q:"Tüm metaller denizde aynı sürede mi bozunur?",o:["Hayır, metalin türüne göre değişir","Evet, hepsi aynı sürede bozunur","Evet, hepsi bir haftada yok olur","Hiçbir metal bozunmaz"],e:"Alüminyum, demir ve çelik gibi metaller farklı davranır; bu yüzden tek bir süre vermek doğru olmaz."}
+ ]},
+ {k:"diger",name:"Diğer",emoji:"📦",qs:[
+  {q:"Kâğıt ve karton atıklar denizde plastiğe göre nasıl bozunur?",o:["Çok daha kısa sürede; haftalar–aylar","Plastikle aynı sürede","Hiç bozunmazlar","Yüzlerce yıl sürer"],e:"Kâğıt haftalar, karton haftalar–aylar içinde bozunabilir; plastik kaplı ürünler ise daha uzun kalabilir."},
+  {q:"Kâğıt ve karton atıklar genellikle hangi renk kutuya atılır?",o:["Mavi","Sarı","Yeşil","Gri"],e:"Kâğıt ve karton genellikle mavi kutuya atılır."},
+  {q:"Plastik şişe kapakları denizde neden tehlikelidir?",o:["Küçük oldukları için canlılar yiyecek sanıp yutabilir","Çok ağır oldukları için suyu batırırlar","Suyu ısıtırlar","Mercanlara besin olurlar"],e:"Küçük ve renkli kapaklar kuşlar ve balıklar tarafından yiyecek sanılıp yutulabilir."},
+  {q:"Atık piller neden doğaya veya normal çöpe atılmamalıdır?",o:["İçindeki ağır metaller ve kimyasallar toprağa ve suya karışabilir","Çünkü çok hafiftirler","Çünkü suyu tatlılaştırırlar","Çünkü kolayca erirler"],e:"Piller kurşun, cıva, kadmiyum gibi zararlı maddeler içerebilir."},
+  {q:"Atık piller nereye atılmalıdır?",o:["Market, okul ve belediyelerdeki atık pil kutularına","Normal çöp kutusuna","Denize","Yakılarak yok edilmelidir"],e:"Atık piller ayrı toplanıp güvenli şekilde işlenmesi için özel toplama kutularına atılmalıdır."}
+ ]}
+];
+const quizBest={};let quizCat=null,quizList=[],qi=0,qScore=0,qLock=false;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function allBadge(){return QUIZ_CATS.every(c=>(quizBest[c.k]||0)>=4)?el("div","quiz-badge","🏅 Tebrikler! Tüm kategorilerde en az 4 doğru yaparak “Deniz Koruyucusu” rozetini kazandın."):null;}
+function quizMenu(){
+    const box=document.getElementById("quizCard");box.innerHTML="";
+    box.append(el("h3","quiz-q","Bir kategori seç"));
+    const grid=el("div","quiz-cats");
+    QUIZ_CATS.forEach(c=>{
+        const b=el("button","quiz-cat");
+        b.append(el("span","e",c.emoji),el("b","",c.name),el("small","",quizBest[c.k]!==undefined?"En iyi: "+quizBest[c.k]+" / 5":"5 soru"));
+        b.onclick=()=>startQuiz(c);grid.append(b);
+    });
+    box.append(grid);const bd=allBadge();if(bd)box.append(bd);
+}
+function startQuiz(c){
+    quizCat=c;quizList=shuffle(c.qs).map(q=>({q:q.q,e:q.e,o:shuffle(q.o.map((t,i)=>({t,ok:i===0})))}));
+    qi=0;qScore=0;renderQuiz();
+}
+function renderQuiz(){
+    const box=document.getElementById("quizCard");box.innerHTML="";
+    if(qi>=quizList.length){
+        quizBest[quizCat.k]=Math.max(quizBest[quizCat.k]||0,qScore);
+        const msg=qScore>=4?"Harika! Bu konuda çok iyisin 🌊":qScore>=2?"İyi gidiyorsun! Bilgi bölümlerine tekrar göz atabilirsin.":"Sorun değil! Siteyi inceleyip tekrar deneyebilirsin.";
+        const again=el("button","btn primary","🔁 Tekrar Dene"),other=el("button","btn secondary","📚 Başka Kategori"),row=el("div","button-area");
+        again.onclick=()=>startQuiz(quizCat);other.onclick=quizMenu;row.append(again,other);
+        box.append(el("h3","quiz-q",quizCat.name+" testi tamamlandı!"),el("div","quiz-score",qScore+" / "+quizList.length),el("p","quiz-fb",msg),row);
+        const bd=allBadge();if(bd)box.append(bd);
+        return;
+    }
+    const Q=quizList[qi],prog=el("div","quiz-progress"),bar=el("span");bar.style.width=(qi/quizList.length*100)+"%";prog.append(bar);
+    box.append(el("small","quiz-count",quizCat.emoji+" "+quizCat.name+" · Soru "+(qi+1)+" / "+quizList.length),prog,el("h3","quiz-q",Q.q));
+    const fb=el("p","quiz-fb"),next=el("button","btn primary",qi===quizList.length-1?"Sonucu Gör":"Sonraki Soru →");
+    next.style.display="none";qLock=false;
+    Q.o.forEach(opt=>{
+        const b=el("button","quiz-option",opt.t);
+        b.onclick=()=>{
+            if(qLock)return;qLock=true;if(opt.ok)qScore++;
+            b.classList.add(opt.ok?"correct":"wrong");
+            box.querySelectorAll(".quiz-option").forEach((x,j)=>{if(Q.o[j].ok)x.classList.add("correct");});
+            fb.textContent=(opt.ok?"✅ Doğru! ":"❌ Yanlış. ")+Q.e;next.style.display="";
+        };
+        box.append(b);
+    });
+    next.onclick=()=>{qi++;renderQuiz();};
+    box.append(fb,next);
+}
+quizMenu();
+
+/* ===== Atık ayırma oyunu ===== */
+const GAME_BINS=[
+ {k:"plastik",n:"Sarı Atık Kutusu",s:"Plastik",c:"#d99a00"},{k:"cam",n:"Yeşil Atık Kutusu",s:"Cam",c:"#2e9a5b"},
+ {k:"metal",n:"Gri Atık Kutusu",s:"Metal",c:"#6f7c89"},{k:"kagit",n:"Mavi Atık Kutusu",s:"Kâğıt / Karton",c:"#2f7fd1"},
+ {k:"pil",n:"Atık Pil Kutusu",s:"Piller",c:"#7a4fb0"}
+];
+const GAME_ITEMS=[["🧴","Plastik su şişesi","plastik"],["🥤","Plastik bardak","plastik"],["🛍️","Plastik poşet","plastik"],["🧴","Plastik şampuan şişesi","plastik"],
+ ["🍾","Cam şişe","cam"],["🫙","Cam kavanoz","cam"],["🥫","Konserve kutusu","metal"],["🥫","Alüminyum içecek kutusu","metal"],
+ ["📰","Gazete","kagit"],["📦","Karton koli","kagit"],["📄","Yazıcı kâğıdı","kagit"],["🔋","Atık pil","pil"]];
+let gList=[],gi=0,gScore=0,gStreak=0,gOK=0,gBest=0,gLock=false;
+function gameIntro(){
+    const b=document.getElementById("gameCard");b.innerHTML="";
+    const go=el("button","btn primary","▶ Oyuna Başla");go.onclick=startGame;
+    b.append(el("h3","quiz-q","♻️ Atık Ayırma Oyunu"),el("p","quiz-fb","Karşına çıkan atığı doğru geri dönüşüm kutusuna at. 10 tur var; arka arkaya doğru bildikçe seri bonusu kazanırsın! İpucu: Sıfır Atık kutu renklerini hatırlamaya çalış."+(gBest?" En yüksek puanın: "+gBest:"")),go);
+}
+function startGame(){gList=shuffle(GAME_ITEMS).slice(0,10);gi=0;gScore=0;gStreak=0;gOK=0;renderGame();}
+function renderGame(){
+    const b=document.getElementById("gameCard");b.innerHTML="";
+    if(gi>=gList.length){
+        gBest=Math.max(gBest,gScore);
+        const msg=gOK>=9?"Mükemmel! Tam bir geri dönüşüm ustasısın 🏆":gOK>=6?"Çok iyi! Küçük hatalarla harika bir sonuç.":"Güzel deneme! Bilgi bölümlerine bakıp tekrar oynayabilirsin.";
+        const again=el("button","btn primary","🔁 Tekrar Oyna");again.onclick=startGame;
+        b.append(el("h3","quiz-q","Oyun bitti!"),el("div","quiz-score",gScore+" puan"),el("p","quiz-fb",gOK+" / "+gList.length+" doğru · En yüksek puan: "+gBest+". "+msg),again);
+        return;
+    }
+    const it=gList[gi],top=el("div","game-top");
+    top.append(el("span","","Tur "+(gi+1)+" / "+gList.length),el("span","","Puan: "+gScore),el("span","","🔥 Seri: "+gStreak));
+    const item=el("div","game-item");item.append(el("span","e",it[0]),el("h3","",it[1]));
+    const bins=el("div","game-bins"),fb=el("p","quiz-fb");fb.style.textAlign="center";fb.style.marginTop="14px";
+    const btns=[];gLock=false;
+    GAME_BINS.forEach(bin=>{
+        const x=el("button","game-bin");x.style.background=bin.c;x.append(el("span","",bin.n));
+        x.onclick=()=>{
+            if(gLock)return;gLock=true;
+            const ok=bin.k===it[2];
+            if(ok){gStreak++;gOK++;gScore+=10+Math.min(gStreak-1,5)*2;}else gStreak=0;
+            btns.forEach((y,j)=>{y.disabled=true;if(GAME_BINS[j].k===it[2])y.classList.add("right");});
+            if(!ok)x.classList.add("bad");
+            const right=GAME_BINS.find(g=>g.k===it[2]);
+            fb.textContent=ok?"✅ Doğru! "+it[1]+" → "+right.n+" ("+right.s+")":"❌ Yanlış. "+it[1]+", "+right.n+"'na ("+right.s+") atılır.";
+            setTimeout(()=>{gi++;renderGame();},ok?850:1800);
+        };
+        btns.push(x);bins.append(x);
+    });
+    b.append(top,item,bins,fb);
+}
+gameIntro();
+
+/* ===== Kıyı temizliği hazırlık listesi ===== */
+const CHECK_ITEMS=["Eldiven tak; atıklara çıplak elle dokunma.","Kapalı ayakkabı giy.","Atıkları ayırmak için birkaç poşet veya çuval al.","Su ve güneşten korunmak için gerekli şeyleri yanına al.","Kırık cam, iğne veya şüpheli kimyasal gibi tehlikeli atıklara dokunma; yetkililere haber ver.","Dalga ve rüzgâr durumuna dikkat et, suya fazla yaklaşma.","Canlılara ve yuvalara dokunma, onları rahatsız etme.","Topladığın atıkları kıyıda bırakma, doğru kutulara at."];
+const chk=new Array(CHECK_ITEMS.length).fill(false);
+function renderCheck(){
+    const box=document.getElementById("checkCard");box.innerHTML="";
+    const prog=el("div","quiz-progress"),bar=el("span");prog.append(bar);
+    const cnt=el("small","quiz-count"),msg=el("p","quiz-fb");
+    function upd(){const n=chk.filter(Boolean).length;bar.style.width=(n/CHECK_ITEMS.length*100)+"%";cnt.textContent=n+" / "+CHECK_ITEMS.length+" hazır";msg.textContent=n===CHECK_ITEMS.length?"Hazırsın! Kıyıyı temizlemeye başlayabilirsin 🌊":"";}
+    box.append(el("h3","quiz-q","🧤 Kıyı Temizliği Hazırlık Listesi"),cnt,prog);
+    CHECK_ITEMS.forEach((t,i)=>{
+        const lb=el("label","check-item"+(chk[i]?" done":"")),cb=el("input");cb.type="checkbox";cb.checked=chk[i];
+        cb.onchange=()=>{chk[i]=cb.checked;lb.classList.toggle("done",cb.checked);upd();};
+        lb.append(cb,el("span","",t));box.append(lb);
+    });
+    const rs=el("button","btn secondary","↺ Listeyi Sıfırla");rs.onclick=()=>{chk.fill(false);renderCheck();};
+    box.append(msg,rs);upd();
+}
+renderCheck();
+
+/* ===== Deniz Dostu sertifikası ===== */
+const PLEDGES=["Tek kullanımlık plastik yerine matara ve bez çanta kullanacağım.","Atıklarımı doğru geri dönüşüm kutularına atacağım.","Kıyıda veya denizde asla atık bırakmayacağım.","Atık pilleri ayrı toplama kutularına vereceğim.","Gördüğüm atıkları güvenle toplayıp ayrıştıracağım.","Öğrendiklerimi arkadaşlarım ve ailemle paylaşacağım."];
+const pledgeSel=new Array(PLEDGES.length).fill(false);
+function renderPledge(){
+    const box=document.getElementById("pledgeCard");box.innerHTML="";
+    const inp=el("input","pledge-input");inp.type="text";inp.maxLength=40;inp.placeholder="Adın (isteğe bağlı)";
+    box.append(el("h3","quiz-q","🏅 Deniz Dostu Sözü ve Sertifika"),el("p","quiz-fb","Vereceğin sözleri seç, istersen adını yaz ve kişisel sertifikanı indir."),inp);
+    PLEDGES.forEach((t,i)=>{
+        const lb=el("label","check-item"+(pledgeSel[i]?" done":"")),cb=el("input");cb.type="checkbox";cb.checked=pledgeSel[i];
+        cb.onchange=()=>{pledgeSel[i]=cb.checked;lb.classList.toggle("done",false);};
+        lb.append(cb,el("span","",t));box.append(lb);
+    });
+    const dl=el("button","btn green","📥 Sertifikamı İndir (PNG)");dl.style.marginTop="14px";
+    dl.onclick=()=>{
+        const chosen=PLEDGES.filter((_,i)=>pledgeSel[i]);
+        if(!chosen.length){alert("Önce en az bir söz seç.");return;}
+        makeCertificate(inp.value.trim()||"Deniz Dostu",chosen);
+    };
+    box.append(dl);
+}
+function makeCertificate(name,chosen){
+    const W=1600,H=1130,F="Arial, Helvetica, sans-serif",cv=document.createElement("canvas");cv.width=W;cv.height=H;
+    const c=cv.getContext("2d");
+    function rr(x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+    // Gökyüzü
+    const sky=c.createLinearGradient(0,0,0,700);sky.addColorStop(0,"#6fcbe6");sky.addColorStop(.55,"#bfe9f5");sky.addColorStop(1,"#f1fbfd");
+    c.fillStyle=sky;c.fillRect(0,0,W,H);
+    const sun=c.createRadialGradient(1290,240,0,1290,240,340);
+    sun.addColorStop(0,"rgba(255,248,214,.95)");sun.addColorStop(.25,"rgba(255,240,190,.55)");sun.addColorStop(1,"rgba(255,240,190,0)");
+    c.fillStyle=sun;c.fillRect(0,0,W,H);
+    function cloud(x,y,s){c.fillStyle="rgba(255,255,255,.72)";[[0,0,60],[55,-18,48],[105,2,56],[50,14,52]].forEach(([dx,dy,r])=>{c.beginPath();c.arc(x+dx*s,y+dy*s,r*s,0,Math.PI*2);c.fill();});}
+    cloud(230,240,1.1);cloud(560,150,.8);cloud(1000,125,.7);cloud(1400,350,.85);
+    // Deniz
+    const sea=c.createLinearGradient(0,640,0,H);sea.addColorStop(0,"#52cbdc");sea.addColorStop(.45,"#128fb0");sea.addColorStop(1,"#063b59");
+    c.fillStyle=sea;c.fillRect(0,640,W,H-640);
+    let sd=7;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
+    for(let i=0;i<140;i++){c.fillStyle="rgba(255,255,255,"+(.12+rnd()*.3)+")";c.fillRect(rnd()*W,650+rnd()*470,8+rnd()*28,2);}
+    // Dalga katmanları
+    for(let k=0;k<6;k++){
+        const base=668+k*82,amp=10+k*4,ph=k*1.3,fq=.006+k*.0008;
+        const wy=x=>base+Math.sin(x*fq+ph)*amp+Math.sin(x*fq*2.3+ph*2)*amp*.4;
+        c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=8)c.lineTo(x,wy(x));c.lineTo(W,H);c.closePath();
+        c.fillStyle=k<3?"rgba(255,255,255,.10)":"rgba(6,59,89,.13)";c.fill();
+        c.beginPath();for(let x=0;x<=W;x+=8)x?c.lineTo(x,wy(x)):c.moveTo(x,wy(x));
+        c.lineWidth=2.5;c.strokeStyle="rgba(255,255,255,"+(.45-k*.06)+")";c.stroke();
+    }
+    // Yazı paneli
+    c.save();c.shadowColor="rgba(6,59,89,.28)";c.shadowBlur=45;c.shadowOffsetY=10;
+    rr(130,90,W-260,895,30);c.fillStyle="rgba(255,255,255,.91)";c.fill();c.restore();
+    rr(130,90,W-260,895,30);c.lineWidth=3;c.strokeStyle="#53e1d2";c.stroke();
+    c.lineWidth=14;c.strokeStyle="#063b59";c.strokeRect(35,35,W-70,H-70);
+    c.lineWidth=3;c.strokeStyle="#53e1d2";c.strokeRect(58,58,W-116,H-116);
+    // Metinler
+    c.textAlign="center";
+    c.fillStyle="#087e9b";c.font="bold 34px "+F;c.fillText("BlueScan",W/2,160);
+    c.fillStyle="#063b59";c.font="bold 66px "+F;c.fillText("DENİZ DOSTU SERTİFİKASI",W/2,245);
+    c.fillStyle="#607b87";c.font="30px "+F;c.fillText("Bu sertifika, denizleri korumaya söz veren",W/2,312);
+    let fs=86;do{c.font="bold "+fs+"px "+F;fs-=2;}while(c.measureText(name).width>1100&&fs>30);
+    c.fillStyle="#087e9b";c.fillText(name,W/2,410);
+    const nw=Math.min(c.measureText(name).width+90,1150);c.fillStyle="#53e1d2";c.fillRect(W/2-nw/2,430,nw,5);
+    c.fillStyle="#44606c";c.font="30px "+F;c.fillText("kişisine verilmiştir. Verdiği sözler:",W/2,490);
+    c.textAlign="left";c.font="29px "+F;let y=560;
+    chosen.forEach(t=>{
+        c.fillStyle="#53e1d2";c.beginPath();c.arc(235,y-10,8,0,Math.PI*2);c.fill();
+        c.fillStyle="#2c4a58";c.fillText(t,262,y);y+=58;
+    });
+    // Köşe bilgileri
+    const extra=[];
+    if(QUIZ_CATS.every(q=>(quizBest[q.k]||0)>=4))extra.push("Bilgi Testi: Deniz Koruyucusu rozeti");
+    if(gBest>0)extra.push("Atık Ayırma Oyunu en yüksek puanı: "+gBest);
+    c.fillStyle="#607b87";c.font="22px "+F;
+    extra.forEach((t,i)=>c.fillText(t,185,925+(i+(2-extra.length))*32));
+    c.textAlign="right";c.fillText(new Date().toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"}),W-185,957);
+    const a=document.createElement("a");a.href=cv.toDataURL("image/png");a.download="BlueScan_Deniz_Dostu_Sertifikasi.png";
+    document.body.append(a);a.click();a.remove();
+}
+renderPledge();
+
+/* ===== Onay penceresi ===== */
+let lastAnalyzedImage=null;
+function askConfirm(title,text,okLabel,cancelLabel){
+    return new Promise(res=>{
+        const bg=el("div","modal-bg"),box=el("div","modal-box"),row=el("div","modal-row");
+        const ok=el("button","btn primary",okLabel),no=el("button","btn secondary",cancelLabel);
+        function onKey(e){if(e.key==="Escape")close(false);}
+        function close(v){document.removeEventListener("keydown",onKey);bg.remove();res(v);}
+        ok.onclick=()=>close(true);no.onclick=()=>close(false);bg.onclick=e=>{if(e.target===bg)close(false);};
+        document.addEventListener("keydown",onKey);
+        row.append(no,ok);box.append(el("h3","",title),el("p","",text),row);bg.append(box);document.body.append(bg);no.focus();
+    });
+}
+
+/* ===== Biliyor muydun? ===== */
+const FACTS=[
+ "Plastik şişeler denizde yaklaşık 450 yıl boyunca kalabilir ve tamamen yok olmak yerine küçük parçalara ayrılır.",
+ "Mikroplastikler, boyutu 5 milimetreden küçük plastik parçalarıdır ve besin zincirine karışabilir.",
+ "Cam, kalitesini kaybetmeden tekrar tekrar geri dönüştürülebilir.",
+ "Alüminyumu geri dönüştürmek, ham maddeden üretmeye göre çok daha az enerji gerektirir.",
+ "Deniz kaplumbağaları suda süzülen plastik poşetleri denizanasıyla karıştırabilir.",
+ "Atık piller, toprağa ve suya karışırsa çevreye zarar verebilecek ağır metaller içerebilir.",
+ "Kâğıt ve karton plastikten çok daha kısa sürede bozunur; ancak plastik kaplıysa daha uzun kalabilir.",
+ "Küçük şişe kapakları kuşlar ve balıklar tarafından yiyecek sanılıp yutulabilir."
+];
+let factI=Math.floor(Math.random()*FACTS.length),factTimer=null;
+function renderFact(){
+    const box=document.getElementById("factCard");box.innerHTML="";
+    const body=el("div","fact-body"),dots=el("div","fact-dots");
+    FACTS.forEach((_,i)=>{const d=el("button","fact-dot"+(i===factI?" on":""));d.setAttribute("aria-label","Bilgi "+(i+1));d.onclick=()=>{factI=i;renderFact();};dots.append(d);});
+    body.append(el("small","","BİLİYOR MUYDUN?"),el("p","fact-t",FACTS[factI]),dots);
+    const nx=el("button","fact-next","Sonraki ›");nx.onclick=()=>{factI=(factI+1)%FACTS.length;renderFact();};
+    box.append(el("div","fact-ic","💡"),body,nx);
+    clearInterval(factTimer);factTimer=setInterval(()=>{factI=(factI+1)%FACTS.length;renderFact();},10000);
+}
+renderFact();
+
+/* ===== Canlı tespit (kamerada gerçek zamanlı yapay zekâ) ===== */
+let liveOn=false,liveEma=null;
+const liveBtn=document.getElementById("liveButton"),liveHud=document.getElementById("liveHud"),previewBox=document.getElementById("previewArea");
+function stopLive(){
+    liveOn=false;liveEma=null;liveHud.hidden=true;liveHud.innerHTML="";
+    previewBox.classList.remove("live");cameraVideo.style.outline="none";liveBtn.textContent="🔴 Canlı Tespit";
+}
+function renderLive(pr){
+    liveEma=liveEma||pr.map(x=>x.probability);
+    liveEma=liveEma.map((v,i)=>v*.6+pr[i].probability*.4);
+    const mi=liveEma.indexOf(Math.max(...liveEma)),mp=liveEma[mi],col=classColor(pr[mi].className),sure=mp>=.6;
+    liveHud.innerHTML="";
+    const head=el("div","live-head");head.append(el("i"),document.createTextNode("CANLI YAPAY ZEKÂ TESPİTİ"));
+    const main=el("div","live-main",sure?catName(pr[mi].className)+"  %"+(mp*100).toFixed(0):"Emin değilim… atığı kameraya yaklaştır");
+    main.style.color=sure?col:"#fff";
+    liveHud.append(head,main);
+    pr.forEach((x,i)=>{
+        const row=el("div","live-row"),tr=el("div","live-track"),f=el("span");
+        f.style.width=(liveEma[i]*100)+"%";f.style.background=classColor(x.className);tr.append(f);
+        row.append(el("span","",x.className.split(":")[0]),tr,el("span","","%"+(liveEma[i]*100).toFixed(0)));
+        liveHud.append(row);
+    });
+    cameraVideo.style.outline=sure?"4px solid "+col:"none";cameraVideo.style.outlineOffset="-4px";
+}
+async function liveLoop(){
+    if(!liveOn)return;
+    if(!cameraStream||!cameraVideo.videoWidth||!model){stopLive();return;}
+    try{renderLive(await model.predict(cameraVideo));}catch(e){}
+    setTimeout(liveLoop,250);
+}
+liveBtn.addEventListener("click",()=>{
+    if(liveOn){stopLive();return;}
+    if(!model){alert("Yapay zekâ modeli henüz yüklenmedi.");return;}
+    if(!cameraStream||!cameraVideo.videoWidth){alert("Kamera henüz hazır değil.");return;}
+    liveOn=true;liveHud.hidden=false;previewBox.classList.add("live");liveBtn.textContent="⏹ Canlı Tespiti Durdur";liveLoop();
+});
+
+/* ===== Atık Zaman Makinesi ===== */
+const TM_ITEMS=[
+ {name:"Plastik şişe",e:"🧴",life:450,pc:"#a9e3f5",fade:y=>1-Math.min(y/450,1),pn:y=>12+Math.round(330*Math.min(y/450,1)),
+  st:[[5,"Şişe hâlâ sağlam görünüyor."],[150,"Güneş ve dalgalar plastiği yıpratıyor; ilk küçük parçalar ayrılıyor."],[449,"Şişe parçalanıp küçülüyor; parçalar mikroplastiğe dönüşüyor."],[1e9,"Şişe gözden kayboldu ama plastik yok olmadı: mikroplastik olarak denizde dolaşıyor."]]},
+ {name:"Alüminyum kutu",e:"🥫",life:200,pc:"#b5651d",fade:y=>1-Math.min(Math.max((y-80)/120,0),1),pn:y=>Math.round(70*Math.min(y/200,1)),
+  st:[[10,"Kutu şimdilik sağlam görünüyor."],[80,"Tuzlu su kutuyu yavaş yavaş aşındırıyor."],[199,"Kutu ufalanıp küçük metal parçalarına ayrılıyor."],[1e9,"Kutu tamamen parçalandı; kalıntıları denizde ve dipte kalabilir."]]},
+ {name:"Cam şişe",e:"🍾",life:500,pc:"#9de3c0",fade:y=>1-.12*Math.min(y/500,1),pn:y=>Math.round(24*Math.min(y/500,1)),
+  st:[[50,"Cam şişe neredeyse hiç değişmedi."],[300,"Dalgalar kenarları yuvarlıyor ama cam hâlâ burada."],[1e9,"Yüzlerce yıl sonra bile cam çevrede kalabilir; tek bir güvenilir yok olma süresi yoktur."]]},
+ {name:"Gazete kâğıdı",e:"📰",life:.12,pc:"#f3ecd2",fade:y=>1-Math.min(y/.12,1),pn:y=>Math.round(y<.12?36*y/.12:36*Math.max(1-(y-.12)/.4,0)),
+  st:[[.02,"Gazete az önce suya düştü."],[.12,"Su kâğıdı yumuşatıp dağıtıyor."],[1e9,"Kâğıt haftalar içinde bozunup kayboldu. Plastikle arasındaki fark çok büyük!"]]}
+];
+const tm={i:0,s:0,play:false,vis:true,last:0};
+const tmParts=Array.from({length:380},()=>({a:Math.random()*6.283,r:Math.random(),ph:Math.random()*6.283,sp:.4+Math.random(),sz:2+Math.random()*5}));
+const tmBub=Array.from({length:26},()=>({x:Math.random()*900,y:Math.random()*420,r:2+Math.random()*5,v:.3+Math.random()*.8}));
+const tmBox=document.getElementById("timeCard"),tmChips=el("div","tm-chips"),tmCv=el("canvas","tm-canvas");
+tmCv.width=1800;tmCv.height=840;
+const tmC=tmCv.getContext("2d");tmC.scale(2,2);
+const tmWhen=el("div","tm-when"),tmMsg=el("p","tm-msg"),tmRange=el("input","tm-range"),tmPlay=el("button","btn primary","▶ Zamanda Yolculuk Başlat"),tmReset=el("button","btn secondary","↺ Başa Dön");
+tmRange.type="range";tmRange.min=0;tmRange.max=1000;tmRange.value=0;
+function tmYears(){return (Math.exp(tm.s/1000*Math.log(26001))-1)/52;}
+function tmWhenText(y){
+    const w=y*52,yr=new Date().getFullYear();
+    if(w<.5)return "Bugün · "+yr;
+    if(w<8)return Math.max(1,Math.round(w))+" hafta sonra";
+    if(w<104)return Math.round(w/4.345)+" ay sonra";
+    return Math.round(y)+" yıl sonra · "+(yr+Math.round(y));
+}
+function tmUpdate(){
+    const y=tmYears(),it=TM_ITEMS[tm.i];
+    tmWhen.textContent=tmWhenText(y);tmMsg.textContent=it.st.find(s=>y<=s[0])[1];tmRange.value=tm.s;
+    tmPlay.textContent=tm.play?"⏸ Duraklat":"▶ Zamanda Yolculuk Başlat";
+    [...tmChips.children].forEach((b,j)=>b.classList.toggle("on",j===tm.i));
+}
+TM_ITEMS.forEach((it,j)=>{const b=el("button","tm-chip",it.e+" "+it.name);b.onclick=()=>{tm.i=j;tm.s=0;tm.play=false;tmUpdate();};tmChips.append(b);});
+tmRange.oninput=()=>{tm.s=+tmRange.value;tm.play=false;tmUpdate();};
+tmPlay.onclick=()=>{if(tm.s>=1000)tm.s=0;tm.play=!tm.play;tmUpdate();};
+tmReset.onclick=()=>{tm.s=0;tm.play=false;tmUpdate();};
+const tmRow=el("div","button-area");tmRow.append(tmPlay,tmReset);
+tmBox.append(el("h3","quiz-q","⏳ Atık Zaman Makinesi"),el("p","quiz-fb","Bir atık seç ve zamanda ileri git: denizde ona neler oluyor?"),tmChips,tmCv,tmWhen,tmRange,tmMsg,tmRow);
+function tmDraw(t){
+    const c=tmC,W=900,H=420,y=tmYears(),it=TM_ITEMS[tm.i];
+    const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,"#1aa7c7");g.addColorStop(.6,"#0b6f95");g.addColorStop(1,"#053a57");c.fillStyle=g;c.fillRect(0,0,W,H);
+    c.fillStyle="rgba(255,255,255,.05)";
+    for(let i=0;i<5;i++){const x=80+i*190+Math.sin(t*.4+i)*30;c.beginPath();c.moveTo(x,0);c.lineTo(x+70,0);c.lineTo(x+170,H);c.lineTo(x+20,H);c.closePath();c.fill();}
+    c.fillStyle="#a8935f";c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=10)c.lineTo(x,H-36+Math.sin(x/90)*9);c.lineTo(W,H);c.fill();
+    c.strokeStyle="#2f9e6a";c.lineWidth=6;c.lineCap="round";
+    for(let i=0;i<9;i++){const x=40+i*105;c.beginPath();c.moveTo(x,H-34);for(let j=1;j<=6;j++)c.lineTo(x+Math.sin(t*1.2+i+j*.6)*(5+j*3),H-34-j*16);c.stroke();}
+    c.strokeStyle="rgba(255,255,255,.35)";c.lineWidth=1.5;
+    tmBub.forEach(b=>{b.y-=b.v;if(b.y<-10){b.y=H+10;b.x=Math.random()*W;}c.beginPath();c.arc(b.x+Math.sin(t+b.r)*6,b.y,b.r,0,6.283);c.stroke();});
+    const cx=W/2,cy=H/2-10+Math.sin(t*1.1)*10,prog=Math.min(y/it.life,1),spread=80+300*prog,n=Math.min(it.pn(y),tmParts.length);
+    c.fillStyle=it.pc;
+    for(let i=0;i<n;i++){
+        const p=tmParts[i],px=cx+Math.cos(p.a)*p.r*spread*1.5+Math.sin(t*p.sp+p.ph)*10,py=cy+40+Math.sin(p.a)*p.r*spread*.5+Math.cos(t*p.sp+p.ph)*8;
+        c.globalAlpha=.8;c.save();c.translate(px,py);c.rotate(p.ph+t*.3*p.sp);c.fillRect(-p.sz/2,-p.sz/2,p.sz,p.sz*.7);c.restore();
+    }
+    c.globalAlpha=Math.max(it.fade(y),0);
+    if(c.globalAlpha>0){c.save();c.translate(cx,cy);c.rotate(Math.sin(t*.7)*.12);c.font="130px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(it.e,0,0);c.restore();}
+    c.globalAlpha=1;
+}
+let tmLastTs=0;
+function tmFrame(ts){
+    requestAnimationFrame(tmFrame);
+    if(!tm.vis)return;
+    const dt=tmLastTs?ts-tmLastTs:16;tmLastTs=ts;
+    if(tm.play){tm.s=Math.min(1000,tm.s+dt*1000/15000);if(tm.s>=1000)tm.play=false;tmUpdate();}
+    tmDraw(ts/1000);
+}
+if("IntersectionObserver" in window)new IntersectionObserver(e=>{tm.vis=e[0].isIntersecting;tmLastTs=0;}).observe(tmCv);
+tmUpdate();requestAnimationFrame(tmFrame);
+
+/* ===== Canlı okyanus girişi (hero) ===== */
+(function(){
+    const hero=document.getElementById("anasayfa"),cv=document.getElementById("heroCanvas"),c=cv.getContext("2d");
+    const hc=hero.querySelector(".hero-content"),reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let W=0,H=0,vis=true,mx=-999,my=-999,gx=-999,gy=-999,bgCol="#f1f8fa",fr=0;
+    const bub=Array.from({length:46},()=>({x:Math.random(),y:Math.random(),r:2+Math.random()*7,v:.25+Math.random()*.7,ph:Math.random()*6.283}));
+    function size(){const d=Math.min(devicePixelRatio||1,2);W=hero.clientWidth;H=hero.clientHeight;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);if(reduce)draw(0);}
+    function draw(ts){
+        const t=ts/1000;c.clearRect(0,0,W,H);
+        if(mx>-900){if(gx<-900){gx=mx;gy=my;}gx+=(mx-gx)*.12;gy+=(my-gy)*.12;}else gx=-999;
+        for(let i=0;i<3;i++){
+            const x=W*(.2+.3*i)+Math.sin(t*.3+i*2)*80,y=H*.35+Math.cos(t*.25+i)*50,g=c.createRadialGradient(x,y,0,x,y,230);
+            g.addColorStop(0,"rgba(255,255,255,.08)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,W,H);
+        }
+        if(gx>-900){const g=c.createRadialGradient(gx,gy,0,gx,gy,260);g.addColorStop(0,"rgba(98,238,224,.28)");g.addColorStop(1,"rgba(98,238,224,0)");c.fillStyle=g;c.fillRect(0,0,W,H);}
+        bub.forEach(b=>{
+            if(!reduce){b.y-=b.v*.0012;if(b.y<-.05){b.y=1.05;b.x=Math.random();}}
+            let px=b.x*W+Math.sin(t*.8+b.ph)*12,py=b.y*H;
+            if(gx>-900){const dx=px-gx,dy=py-gy,d=Math.hypot(dx,dy)||1;if(d<110){px+=dx/d*(110-d)*.5;py+=dy/d*(110-d)*.5;}}
+            c.beginPath();c.arc(px,py,b.r,0,6.283);c.fillStyle="rgba(255,255,255,.07)";c.fill();c.lineWidth=1.3;c.strokeStyle="rgba(255,255,255,.4)";c.stroke();
+            c.beginPath();c.arc(px-b.r*.35,py-b.r*.35,b.r*.28,0,6.283);c.fillStyle="rgba(255,255,255,.55)";c.fill();
+        });
+        for(let k=3;k>=0;k--){
+            const base=H-26-k*13,amp=6+k*2.5,fq=.008+k*.0015,ph=t*(.6+k*.2)+k*1.7;
+            c.beginPath();c.moveTo(0,H);
+            for(let x=0;x<=W;x+=12)c.lineTo(x,base+Math.sin(x*fq+ph)*amp+Math.sin(x*fq*2.1+ph*1.3)*amp*.35);
+            c.lineTo(W,H);c.closePath();c.fillStyle=k>0?"rgba(255,255,255,"+(.06+.035*k)+")":bgCol;c.fill();
+        }
+    }
+    function loop(ts){
+        requestAnimationFrame(loop);if(!vis)return;
+        if(fr++%20===0)bgCol=getComputedStyle(document.body).backgroundColor||bgCol;
+        draw(ts);
+    }
+    size();addEventListener("resize",size);
+    hero.addEventListener("pointermove",e=>{const r=hero.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top;});
+    hero.addEventListener("pointerleave",()=>{mx=-999;my=-999;});
+    if(!reduce){
+        if("IntersectionObserver" in window)new IntersectionObserver(e=>{vis=e[0].isIntersecting;}).observe(hero);
+        addEventListener("scroll",()=>{if(scrollY<700)hc.style.transform="translateY("+(scrollY*.15)+"px)";},{passive:true});
+        requestAnimationFrame(loop);
+    }
+})();
+
+/* ===== Komut paleti (⌘K / Ctrl+K) ===== */
+(function(){
+    const go=sel=>()=>{
+        const t=document.querySelector(sel);if(!t)return;
+        t.scrollIntoView({behavior:"smooth",block:"start"});
+        const f=t.matches("section")?(t.querySelector(".section-heading")||t):t;
+        f.classList.remove("flash");void f.offsetWidth;f.classList.add("flash");
+    };
+    const ACTIONS=[
+        {i:"🏠",t:"Ana Sayfa",d:"Sayfanın en üstüne dön",k:"giris baslangic yukari",run:()=>window.scrollTo({top:0,behavior:"smooth"})},
+        {i:"🎯",t:"Projenin Amacı",d:"BlueScan neyi hedefliyor?",k:"amac hedef",run:go("#proje-amaci")},
+        {i:"🌊",t:"Deniz Kirliliği",d:"Kirliliğin etkileri ve fotoğraflar",k:"kirlilik gorsel canli",run:go("#deniz-kirliligi")},
+        {i:"🔍",t:"Atık Analizi",d:"Fotoğraf veya kameradan atık türünü tespit et",k:"analiz tespit kamera dosya yapay zeka canli",run:go("#analiz")},
+        {i:"📚",t:"Atık Bilgileri",d:"Plastik, metal, cam ve diğer atıklar",k:"bilgi plastik metal cam karton",run:go("#bilgi")},
+        {i:"⚠️",t:"Her Atık Neden Riskli?",d:"Plastik, metal, cam ve diğer atıkların riskleri",k:"risk tehlike neden durum",run:go("#riskler")},
+        {i:"🧠",t:"Bilgi Testi",d:"Kategori seç, 5 soruyu çöz",k:"test quiz soru",run:go("#test")},
+        {i:"⏳",t:"Atık Zaman Makinesi",d:"Atık denizde zamanla ne olur?",k:"zaman makinesi sure yil",run:go("#timeCard")},
+        {i:"♻️",t:"Atık Ayırma Oyunu",d:"Atığı doğru kutuya at",k:"oyun kutu geri donusum",run:go("#gameCard")},
+        {i:"🧤",t:"Kıyı Temizliği Listesi",d:"Hazırlık kontrol listesi",k:"liste temizlik kiyi",run:go("#checkCard")},
+        {i:"🏅",t:"Deniz Dostu Sertifikası",d:"Sözlerini seç, sertifikanı indir",k:"sertifika soz",run:go("#pledgeCard")},
+        {i:"📖",t:"Kaynakça",d:"Kullanılan kaynaklar",k:"kaynak",run:go("#kaynakca")},
+        {i:"📄",t:"PDF Raporunu İndir",d:"Analiz geçmişinden rapor oluştur",k:"pdf rapor indir",run:()=>{if(userHistory.length)generatePdf().catch(()=>alert("PDF oluşturulamadı."));else{go("#analiz")();alert("PDF için önce bir analiz yapmalısın.");}}},
+        {i:"🌓",t:"Açık / Koyu Mod",d:"Temayı değiştir",k:"tema karanlik aydinlik gece",run:()=>modeButton.click()},
+        {i:"🗑️",t:"Geçmişi ve İstatistikleri Sıfırla",d:"Cihazdaki analiz verilerini sil",k:"gizlilik sil temizle",run:()=>{go("#devicePanel")();setTimeout(()=>document.getElementById("resetStatsButton").click(),450);}}
+    ];
+    const norm=s=>s.toLocaleLowerCase("tr").replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const bg=el("div","cmd-bg"),box=el("div","cmd-box"),inp=el("input","cmd-input"),list=el("div","cmd-list");
+    inp.placeholder="Ne yapmak istiyorsun? (örn. test, pdf, oyun)";inp.setAttribute("aria-label","Ara");
+    box.append(inp,list,el("div","cmd-hint","↑↓ gez · Enter seç · Esc kapat"));bg.append(box);
+    let shown=[],sel=0,isOpen=false;
+    function mark(){[...list.children].forEach((r,i)=>r.classList.toggle("on",i===sel));const on=list.querySelector(".on");if(on)on.scrollIntoView({block:"nearest"});}
+    function render(){
+        const q=norm(inp.value.trim());
+        shown=ACTIONS.filter(a=>!q||norm(a.t+" "+a.d+" "+a.k).includes(q));
+        if(q)shown.sort((a,b)=>(norm(b.t).startsWith(q)?1:0)-(norm(a.t).startsWith(q)?1:0));
+        sel=0;list.innerHTML="";
+        if(!shown.length){list.append(el("div","cmd-empty","Sonuç bulunamadı"));return;}
+        shown.forEach((a,i)=>{
+            const r=el("button","cmd-item"),tx=el("span","cmd-txt");
+            tx.append(el("b","",a.t),el("small","",a.d));r.append(el("span","cmd-i",a.i),tx);
+            r.onmousemove=()=>{if(sel!==i){sel=i;mark();}};r.onclick=()=>pick(i);list.append(r);
+        });
+        mark();
+    }
+    function openP(){if(isOpen)return;isOpen=true;document.body.append(bg);inp.value="";render();inp.focus();}
+    function closeP(){if(!isOpen)return;isOpen=false;bg.remove();}
+    function pick(i){const a=shown[i];if(!a)return;closeP();setTimeout(a.run,60);}
+    inp.addEventListener("input",render);
+    bg.addEventListener("mousedown",e=>{if(e.target===bg)closeP();});
+    document.addEventListener("keydown",e=>{
+        if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();isOpen?closeP():openP();return;}
+        if(!isOpen)return;
+        if(e.key==="Escape"){closeP();}
+        else if(e.key==="ArrowDown"){e.preventDefault();if(shown.length){sel=(sel+1)%shown.length;mark();}}
+        else if(e.key==="ArrowUp"){e.preventDefault();if(shown.length){sel=(sel-1+shown.length)%shown.length;mark();}}
+        else if(e.key==="Enter"){e.preventDefault();pick(sel);}
+    });
+    const pill=el("button","cmd-pill"),mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+    pill.setAttribute("aria-label","Hızlı arama");pill.append(el("span","","🔍 Ara"),el("kbd","",mac?"⌘K":"Ctrl K"));
+    pill.onclick=openP;document.querySelector("header").append(pill);
+})();
+
+
+/* ===== Sonuç güvenilirliği (güven + görüntü kalitesi) ===== */
+function imageQuality(img){
+    try{
+        const s=Math.min(1,160/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(8,Math.round(img.naturalWidth*s)),h=Math.max(8,Math.round(img.naturalHeight*s));
+        const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.drawImage(img,0,0,w,h);
+        const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);let sum=0;
+        for(let i=0;i<w*h;i++){g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];sum+=g[i];}
+        let m=0,m2=0,n=0;
+        for(let y=1;y<h-1;y++)for(let xx=1;xx<w-1;xx++){const i=y*w+xx,l=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];m+=l;m2+=l*l;n++;}
+        return {mean:sum/(w*h),lap:m2/n-(m/n)*(m/n)};
+    }catch(e){return null;}
+}
+function showConfidence(res){
+    const box=document.getElementById("confPanel"),q=imageQuality(res.photo),issues=[],p0=res.ranked[0],p1=res.ranked[1];
+    if(res.mainProb<.6)issues.push(["Model bu atıktan pek emin değil (%"+(res.mainProb*100).toFixed(0)+").","Atığı tek başına, sade bir zeminde ve yakından çekmeyi dene."]);
+    else if(p1&&p0.p-p1.p<.2)issues.push(["İlk iki sınıf birbirine yakın ("+p0.name.split(":")[0]+" %"+(p0.p*100).toFixed(0)+", "+p1.name.split(":")[0]+" %"+(p1.p*100).toFixed(0)+").","Farklı bir açıdan ikinci bir fotoğraf çekip karşılaştır."]);
+    if(q){
+        if(q.mean<55)issues.push(["Görüntü karanlık.","Daha aydınlık bir ortamda çekmeyi dene."]);
+        else if(q.mean>215)issues.push(["Görüntü çok parlak.","Doğrudan ışık yansımasından kaçın."]);
+        if(q.lap<12)issues.push(["Görüntüde ayrıntı az veya bulanık olabilir.","Telefonu sabit tut ve odaklanmasını bekle."]);
+    }
+    const level=!issues.length&&res.mainProb>=.85?"Yüksek":(issues.length>=2||res.mainProb<.5)?"Düşük":"Orta";
+    box.innerHTML="";box.className="conf-panel lv-"+(level==="Yüksek"?"hi":level==="Orta"?"mid":"lo");
+    const head=el("h3");head.append(document.createTextNode("🎯 Sonuç Güvenilirliği:"),el("span","conf-badge",level));box.append(head);
+    if(!issues.length)box.append(el("p","","✅ Görüntü ve tahmin tutarlı görünüyor."));
+    else{const ul=el("ul");issues.forEach(([a,b])=>{const li=el("li");li.append(el("b","",a+" "),document.createTextNode(b));ul.append(li);});box.append(ul);}
+    box.hidden=false;
+}
+
+/* ===== Sürükle-bırak ve yapıştır ===== */
+(function(){
+    const area=document.getElementById("previewArea");
+    function useFile(f){
+        if(!f||!f.type||!f.type.startsWith("image/"))return false;
+        try{const dt=new DataTransfer();dt.items.add(f);fileInput.files=dt.files;fileInput.dispatchEvent(new Event("change"));return true;}catch(e){return false;}
+    }
+    ["dragenter","dragover"].forEach(ev=>area.addEventListener(ev,e=>{e.preventDefault();area.classList.add("drop");}));
+    area.addEventListener("dragleave",()=>area.classList.remove("drop"));
+    area.addEventListener("drop",e=>{
+        e.preventDefault();area.classList.remove("drop");
+        if(!useFile(e.dataTransfer&&e.dataTransfer.files[0]))alert("Lütfen bir görsel dosyası bırak.");
+    });
+    addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>e.preventDefault());
+    document.addEventListener("paste",e=>{
+        const tag=(document.activeElement&&document.activeElement.tagName)||"";if(tag==="INPUT"||tag==="TEXTAREA")return;
+        const it=[...(e.clipboardData?e.clipboardData.items:[])].find(i=>i.type.startsWith("image/"));
+        if(it&&useFile(it.getAsFile()))document.getElementById("analiz").scrollIntoView({behavior:"smooth"});
+    });
+})();
+
+/* ===== Atık risk bilgileri (sitede sabit bölüm + analiz sonrası durum yorumu) ===== */
+const LABEL={plastik:"Plastik",metal:"Metal",cam:"Cam",diger:"Diğer"};
+const COND=[{k:"yeni",l:"🆕 Yeni / sağlam",m:.9},{k:"yipranmis",l:"🕰️ Yıpranmış / eski",m:1.1},{k:"parcalanmis",l:"💥 Parçalanmış / kırık",m:1.25}];
+const RISK_DATA={
+ plastik:{emoji:"🧴",name:"Plastik",
+  why:["Çok uzun süre kalır: plastik şişe için yaklaşık 450 yıllık bir tahmin kullanılır. Tamamen yok olmak yerine küçük parçalara ayrılır.","Canlılar yiyecek sanıp yutabilir; yutulan plastik sindirim sistemine zarar verebilir.","İp, misina, ağ ve poşet gibi atıklar canlıların vücuduna dolanabilir.","Parçalandıkça mikroplastiğe dönüşür ve besin ağına karışabilir."],
+  cond:{yeni:"Bütünken toplamak kolaydır, ancak yutulma ve dolanma riski denize ulaştığı anda başlar.",yipranmis:"Güneş ve dalgalarla çatlamaya ve küçük parçalar bırakmaya başlar; toplamak zorlaşır.",parcalanmis:"Mikroplastik riski en yüksektir; küçük parçalar toplanamaz ve besin ağına girebilir."}},
+ metal:{emoji:"🥫",name:"Metal",
+  why:["Alüminyum kutu için yaklaşık 80–200 yıl denir; demir ve çelik farklı davranır.","Keskin kenarlar canlıları ve kıyıdaki insanları yaralayabilir.","Tuzlu suda paslanma ve aşınma görülebilir; aşınan parçalar çevreye karışabilir.","Kutu ve parçalar deniz tabanında birikerek canlıların yaşam alanını bozabilir."],
+  cond:{yeni:"Hâlâ bütündür; keskin kenar ve birikim riski taşır.",yipranmis:"Paslanma başlar; kenarlar daha keskin ve tehlikeli hâle gelebilir.",parcalanmis:"Paslı ve keskin parçalar yaralanma riskini artırır; toplanması zordur."}},
+ cam:{emoji:"🍾",name:"Cam",
+  why:["Tamamen yok olması için güvenilir tek bir süre yoktur; çok uzun süre çevrede kalabilir.","Kırıldığında keskin parçalar canlıların derisini ve yüzgeçlerini yaralayabilir.","Kıyıda kuma karışan parçalar insanlar için de tehlikelidir.","Dalgalarla aşınıp yuvarlaklaşsa bile çevrede kalmaya devam eder."],
+  cond:{yeni:"Bütün şişe kırılana kadar daha az yaralayıcıdır, ancak kırılma riski taşır.",yipranmis:"Çizilmiş veya çatlamış cam kolay kırılır; kırıldığında keskin parçalar oluşur.",parcalanmis:"Keskin parçalar en büyük yaralanma riskini oluşturur; kuma karışırsa fark edilmesi zordur."}},
+ diger:{emoji:"📦",name:"Diğer",
+  why:["Kâğıt ve karton haftalar–aylar içinde bozunur; ancak plastik kaplı veya yağlıysa daha uzun kalır.","Şişe kapakları gibi küçük parçalar canlılar tarafından yiyecek sanılıp yutulabilir.","Piller, içlerindeki ağır metaller ve kimyasallar nedeniyle toprağa ve suya zarar verebilir.","Büyük kâğıt ve karton yığınları kıyıda ve su yüzeyinde atık birikimine yol açar."],
+  cond:{yeni:"Kâğıt ve karton bütündür; kapak ve piller ise bütünken bile yutulma veya kimyasal riski taşır.",yipranmis:"Islanıp yumuşar ve dağılır; pil kılıfı bozulmuşsa sızıntı riski artar.",parcalanmis:"Dağılmış parçalar toplanamaz; sızan pil içeriği en yüksek riski oluşturur."}}
+};
+(function renderRiskAcc(){
+    const box=document.getElementById("riskAcc");
+    ["plastik","metal","cam","diger"].forEach((k,i)=>{
+        const d=RISK_DATA[k],det=el("details","risk-item"),sm=el("summary");
+        if(i===0)det.open=true;
+        sm.append(el("span","ri-e",d.emoji),document.createTextNode(d.name));det.append(sm);
+        const body=el("div","risk-body"),ul=el("ul");
+        d.why.forEach(t=>ul.append(el("li","",t)));
+        const g=el("div","cond-grid");
+        COND.forEach(c=>{const b=el("div","cond-box");b.append(el("b","",c.l),el("p","",d.cond[c.k]));g.append(b);});
+        body.append(el("h4","","Neden riskli?"),ul,el("h4","","Atığın durumuna göre risk"),g);det.append(body);box.append(det);
+    });
+})();
+
+/* ===== Sonuç açıklaması: yüzdeler neden böyle? ===== */
+const CUES={plastik:"yumuşak ve parlak yüzey, ince-hafif ve düzgün hatlı biçimler",metal:"yansıma yapan parlak yüzey ve silindirik, sert hatlar",cam:"şeffaflık, ışık kırılması ve düzgün hatlı şişe veya kavanoz biçimi",diger:"mat yüzey, düz veya katlanmış biçimler, kâğıt-karton dokusu ya da kapak, pil gibi küçük nesneler"};
+const PAIR={"cam-plastik":"şeffaflık, parlak yüzey ve şişe biçimi","metal-plastik":"parlak yüzey ve silindirik biçim","cam-metal":"parlak ve sert yüzeyler ile ışık yansımaları","diger-plastik":"hafif yapı ve düz yüzeyler (ör. poşet, kapak, ambalaj)","cam-diger":"küçük parçalar ve mat yüzeyler (ör. şişe kapağı)","diger-metal":"küçük, sert nesneler (ör. pil, kapak) ve silindirik biçim"};
+function showWhy(res){
+    const box=document.getElementById("whyPanel"),R=res.ranked.map(r=>({k:binKeyOf(r.name),p:r.p})),pc=v=>"%"+(v*100).toFixed(0);
+    const ul=el("ul"),top=R[0],li=(b,t)=>{const x=el("li");x.append(el("b","",b+" "),document.createTextNode(t));ul.append(x);};
+    li(LABEL[top.k]+" "+pc(top.p)+":","Model, fotoğrafı eğitim örneklerinden en çok bu sınıfa benzetti. Bu sınıfta genellikle "+CUES[top.k]+" görülür.");
+    const small=[];
+    R.slice(1).forEach(r=>{
+        if(r.p>=.10)li(LABEL[r.k]+" "+pc(r.p)+":","Fotoğrafta bu sınıfa benzeyen özellikler de görüldü ("+PAIR[[top.k,r.k].sort().join("-")]+"). Bu yüzden payı ayrıca yükseldi.");
+        else small.push(LABEL[r.k]+" "+pc(r.p));
+    });
+    if(small.length)li("Düşük paylar ("+small.join(", ")+"):","Bu sınıflara belirgin bir benzerlik görülmedi.");
+    const gap=top.p-(R[1]?R[1].p:0),gp=Math.round(gap*100);
+    li("İlk iki sınıf arasındaki fark "+gp+" puan:",gap>=.4?"Model ilk tahmininden büyük ölçüde emin.":gap>=.2?"Model ilk tahmine eğilimli ama ikinci sınıfı tamamen dışlamıyor.":"Model kararsız; fotoğrafta birden fazla atık olabilir veya açı ve ışık yetersiz olabilir.");
+    box.innerHTML="";box.append(el("h3","","🔎 Bu Yüzdeler Neden Böyle?"),ul,el("p","fine","Yüzdeler kesin gerçek değil, modelin benzerlik oranlarıdır ve toplamları %100'dür. Model karar gerekçesini göstermez; bu açıklama sonuçlara ve genel görsel özelliklere dayanır."));
+    box.hidden=false;
+}
+
+/* ===== Hasar durumu tespiti (görüntü işleme ile tahmin) ===== */
+function assessDamage(img){
+    try{
+        const sc=Math.min(1,180/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(16,Math.round(img.naturalWidth*sc)),h=Math.max(16,Math.round(img.naturalHeight*sc)),N=w*h;
+        const cv=document.createElement("canvas");cv.width=w;cv.height=h;const cx=cv.getContext("2d");cx.drawImage(img,0,0,w,h);
+        const d=cx.getImageData(0,0,w,h).data,b=Math.max(2,Math.round(Math.min(w,h)*.06));
+        const ring=(px,py)=>px<b||py<b||px>=w-b||py>=h-b;
+        let sr=0,sg=0,sb=0,sn=0;
+        for(let py=0;py<h;py++)for(let px=0;px<w;px++)if(ring(px,py)){const i=(py*w+px)*4;sr+=d[i];sg+=d[i+1];sb+=d[i+2];sn++;}
+        const mr=sr/sn,mg=sg/sn,mb=sb/sn,dist=new Float32Array(N);let rs=0,rs2=0;
+        for(let py=0;py<h;py++)for(let px=0;px<w;px++){const k=py*w+px,i=k*4,v=Math.hypot(d[i]-mr,d[i+1]-mg,d[i+2]-mb);dist[k]=v;if(ring(px,py)){rs+=v;rs2+=v*v;}}
+        const rm=rs/sn,rsd=Math.sqrt(Math.max(rs2/sn-rm*rm,0)),T=Math.max(40,rm+3*rsd);
+        const unknown=t=>({k:null,conf:"—",reasons:[t]});
+        const mask=new Uint8Array(N);let fg=0;
+        for(let k=0;k<N;k++)if(dist[k]>T){mask[k]=1;fg++;}
+    
+        const lab=new Int32Array(N),q=new Int32Array(N),comps=[];let id=0;
+        for(let k0=0;k0<N;k0++){
+            if(!mask[k0]||lab[k0])continue;
+            id++;let qh=0,qt=0,area=0;q[qt++]=k0;lab[k0]=id;
+            while(qh<qt){
+                const k=q[qh++],px=k%w,py=(k/w)|0;area++;
+                if(px>0&&mask[k-1]&&!lab[k-1]){lab[k-1]=id;q[qt++]=k-1;}
+                if(px<w-1&&mask[k+1]&&!lab[k+1]){lab[k+1]=id;q[qt++]=k+1;}
+                if(py>0&&mask[k-w]&&!lab[k-w]){lab[k-w]=id;q[qt++]=k-w;}
+                if(py<h-1&&mask[k+w]&&!lab[k+w]){lab[k+w]=id;q[qt++]=k+w;}
+            }
+            comps.push({id,area});
+        }
+        const minA=N*.004,pieces=comps.filter(c=>c.area>=minA),big=comps.reduce((a,c)=>c.area>a.area?c:a,comps[0]);
+        const share=big.area/fg,debris=comps.filter(c=>c.area<minA).reduce((s,c)=>s+c.area,0)/fg;
+        // Kenar düzensizliği (çevre / sınırlayıcı kutu çevresi) ve iç yüzey dokusu
+        let per=0,x0=w,x1=0,y0=h,y1=0,gs=0,gn=0;
+        for(let py=1;py<h-1;py++)for(let px=1;px<w-1;px++){
+            const k=py*w+px;if(lab[k]!==big.id)continue;
+            if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;
+            const inner=lab[k-1]===big.id&&lab[k+1]===big.id&&lab[k-w]===big.id&&lab[k+w]===big.id;
+            if(!inner)per++;
+            else{const L=j=>.299*d[j*4]+.587*d[j*4+1]+.114*d[j*4+2];gs+=(Math.abs(L(k+1)-L(k-1))+Math.abs(L(k+w)-L(k-w)))/2;gn++;}
+        }
+        const pr=per/(2*((x1-x0)+(y1-y0)+2)),gm=gn>50?gs/gn:0;
+        if((pieces.length>=4&&share<.6)||(pieces.length>=3&&debris>.3)||pieces.length>=6)
+            return {k:"parcalanmis",conf:"Orta",reasons:["Görüntüde "+pieces.length+" ayrı parça bulundu; en büyük parça atığın yaklaşık %"+Math.round(share*100)+"'ini oluşturuyor."]};
+        const why=[];
+        if(pr>1.7)why.push("Atığın kenarları düzensiz (ezilme, yırtılma veya aşınma olabilir).");
+        if(gm>=14)why.push("Yüzeyde yoğun doku var (çizik, kir veya aşınma olabilir).");
+        if(why.length)return {k:"yipranmis",conf:"Düşük",reasons:why};
+        return {k:"yeni",conf:"Düşük",reasons:["Atık tek parça hâlinde görünüyor; kenarları düzgün ve yüzeyi sade."]};
+    }catch(e){return {k:null,conf:"—",reasons:["Hasar durumu görüntüden belirlenemedi."]};}
+}
+const DMG_COLOR={yeni:"#2a9d8f",yipranmis:"#c18422",parcalanmis:"#d94b42"};
+function setDamageLine(dm){
+    const p=document.getElementById("damageLine");
+    if(dm&&dm.k){p.textContent="🩹 Hasar durumu: "+COND.find(x=>x.k===dm.k).l.replace(/^\S+\s/,"")+" (tahmini)";p.style.background=DMG_COLOR[dm.k];}
+    else{p.textContent="🩹 Hasar durumu: görüntüden belirlenemedi";p.style.background="#7d929a";}
+    p.hidden=false;
+}
+function showCondition(res){
+    const box=document.getElementById("condPanel"),lvl=s=>s>=70?"Yüksek":s>=45?"Orta":"Düşük-Orta";
+    const dm=res.damage,k=dm&&dm.k;setDamageLine(dm);
+    box.innerHTML="";box.append(el("h3","","🩹 Atığın Durumu"));
+    if(k){
+        const c=COND.find(x=>x.k===k),adj=Math.min(100,Math.round(res.score*c.m));
+        const p=el("p","");p.append(el("b","","Atık "+c.l.replace(/^\S+\s/,"").toLocaleLowerCase("tr-TR")+" görünüyor."));box.append(p);
+        const ul=el("ul");dm.reasons.forEach(t=>ul.append(el("li","",t)));box.append(ul);
+        box.append(el("p","cond-score","Atığın durumuyla risk puanı: "+res.score+" → "+adj+" / 100 ("+lvl(res.score)+" → "+lvl(adj)+")"));
+        const rl=el("ul");
+        res.relevant.forEach(r=>{const kk=binKeyOf(r.name),x=el("li");x.append(el("b","",LABEL[kk]+" (%"+(r.p*100).toFixed(0)+"): "),document.createTextNode(RISK_DATA[kk].cond[k]));rl.append(x);});
+        box.append(rl);
+    }else{
+        const ul=el("ul");dm.reasons.forEach(t=>ul.append(el("li","",t)));box.append(ul);
+    }
+    box.append(el("p","fine","Atığın durumu, fotoğraftaki parça sayısı, kenar düzeni ve yüzey dokusu gibi özelliklerden sezgisel olarak tahmin edilir. Eğitilmiş bir hasar modeli değildir ve yanılabilir; sade bir zeminde çekilen fotoğraflarda daha güvenilirdir."));
+    box.hidden=false;
+}
+
+/* ===== Kaydırma efektleri ===== */
+const sp=el("div","scroll-progress");document.body.append(sp);
+const toTop=el("button","mode-btn totop","↑");toTop.setAttribute("aria-label","Yukarı çık");toTop.title="Yukarı çık";
+toTop.onclick=()=>window.scrollTo({top:0,behavior:"smooth"});document.body.append(toTop);
+function onScrollFx(){
+    const max=document.documentElement.scrollHeight-innerHeight;
+    sp.style.width=(max>0?scrollY/max*100:0)+"%";toTop.classList.toggle("show",scrollY>500);
+}
+addEventListener("scroll",onScrollFx,{passive:true});onScrollFx();
+if("IntersectionObserver" in window&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}}),{threshold:.1});
+    document.querySelectorAll(".about-item,.waste-item,.step-item,.photo-card,.source-item,.subsection,.quiz-card").forEach(n=>{n.classList.add("reveal");io.observe(n);});
+}
+
+loadModel();
+</script>
+
+</body>
+</html>
